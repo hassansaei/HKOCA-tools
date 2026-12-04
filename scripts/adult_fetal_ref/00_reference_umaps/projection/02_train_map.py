@@ -177,7 +177,8 @@ def run_atlas(atlas: str, logger, accelerator: str = "auto") -> None:
     qry_path = OUT["query"] / "organoid_counts_shared.h5ad"
     if not ref_path.exists() or not qry_path.exists():
         raise FileNotFoundError(
-            f"Run 01_prepare_references.py first (missing {ref_path.name} or {qry_path.name})."
+            f"Run 00_build_gene_space.py then 01_prepare_references.py "
+            f"(missing {ref_path.name} or {qry_path.name})."
         )
 
     logger.info("=== %s: loading reference + query ===", atlas)
