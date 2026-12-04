@@ -19,4 +19,4 @@ def annotation_config_path() -> Path:
 
 
 def snapseed_markers_path() -> Path:
-    return _config_path("snapseed_markers_v4.yaml")
+    return _config_path("snapseed_markers_v5.yaml")

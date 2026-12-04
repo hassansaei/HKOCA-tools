@@ -335,7 +335,7 @@ tryCatch({
         markers_yaml <- Sys.getenv("HKOCA_MARKERS_YAML", unset = "")
     if (!nzchar(markers_yaml))
         markers_yaml <- normalizePath(
-            file.path(script_dir, "..", "..", "config", "snapseed_markers_v4.yaml"),
+            file.path(script_dir, "..", "..", "config", "snapseed_markers_v5.yaml"),
             mustWork = FALSE
         )
     if (!file.exists(markers_yaml)) {

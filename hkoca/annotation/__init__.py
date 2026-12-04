@@ -91,7 +91,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--markers",
         "-m",
         default=None,
-        help="Marker hierarchy YAML (default: packaged snapseed_markers_v4.yaml)",
+        help="Marker hierarchy YAML (default: packaged snapseed_markers_v5.yaml)",
     )
     p_run.add_argument(
         "--config",
@@ -156,7 +156,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--from",
         dest="source",
         default=None,
-        help="Source YAML (default: packaged snapseed_markers_v4.yaml)",
+        help="Source YAML (default: packaged snapseed_markers_v5.yaml)",
     )
 
     p_validate = markers_sub.add_parser("validate", help="Validate marker YAML loads")

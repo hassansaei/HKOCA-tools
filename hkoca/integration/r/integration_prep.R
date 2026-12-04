@@ -446,7 +446,7 @@ tryCatch({
     }
     if (!nzchar(markers_yaml)) {
         markers_yaml <- normalizePath(
-            file.path(script_dir, "..", "..", "config", "snapseed_markers_v4.yaml"),
+            file.path(script_dir, "..", "..", "config", "snapseed_markers_v5.yaml"),
             mustWork = FALSE
         )
     }

@@ -5,7 +5,7 @@
 paths:
   # Input: one h5ad, a directory of h5ad files, or a glob (CLI --input overrides).
   input: null
-  # Marker hierarchy YAML (default: hkoca/config/snapseed_markers_v4.yaml).
+  # Marker hierarchy YAML (default: hkoca/config/snapseed_markers_v5.yaml).
   markers: null
   # Root output directory.
   output_dir: annotation_results
