@@ -182,12 +182,15 @@ def build_all_pseudobulks() -> dict[str, tuple[pd.DataFrame, pd.DataFrame]]:
 
     # 3. Adult: aggregate by fine_annotation || sample_id (only needed fine labels!)
     needed_adult = sorted({lab for _, (_, alabs) in PAIRS_L2.items() for lab in alabs})
-    with h5py.File(PATHS["adult_counts"], "r") as f, h5py.File(
-        PATHS["adult_meta_broad"], "r"
-    ) as fm:
+    with h5py.File(PATHS["adult_counts"], "r") as f:
         a_fine = read_h5_obs_col(f, "fine_annotation")
         a_sid = read_h5_obs_col(f, "sample_id")
-        a_age_raw = read_h5_obs_col(fm, "age_range")
+        if "age_range" in f["obs"]:
+            a_age_raw = read_h5_obs_col(f, "age_range")
+        elif "Age" in f["obs"]:
+            a_age_raw = read_h5_obs_col(f, "Age")
+        else:
+            a_age_raw = np.full(len(a_fine), np.nan)
     a_age = np.array([parse_age_numeric(a) for a in a_age_raw], dtype=float)
     a_keep = np.isin(a_fine, needed_adult)
     a_keys = np.array([f"{a}||{b}" for a, b in zip(a_fine, a_sid)], dtype=object)
