@@ -7,8 +7,8 @@ Filter
   sampled_site_condition ∈ {"healthy", "adjacent"}
 
 Default: audit filter → tables + figure under 00_reference_umaps/
-Optional: --rebuild-projection runs the full HCKA healthy+adjacent scANVI /
-          organoid projection pipeline (heavy; already done).
+Optional: --rebuild-projection runs local prepare + adult scANVI train/map
+          under scripts/00_reference_umaps/projection/ (heavy; GPU).
 
 Usage
 -----
@@ -36,10 +36,9 @@ from lib_config import DIRS, WORKSPACE, apply_fig_style, ensure_dirs, read_h5_ob
 
 apply_fig_style()
 
-HCKA_DIR = WORKSPACE / "human_kidney_reference_projection"
-HCKA_FULL = HCKA_DIR / "Single_cell_human_kidney_cell_atlas.h5ad"
-HCKA_HEALTHY = HCKA_DIR / "01_reference" / "HCKA_healthy_adjacent_reference_scANVI_latent.h5ad"
-PROJECTION_PY = HCKA_DIR / "03_hcka_organoid_projection.py"
+HCKA_FULL = WORKSPACE / "fetal_adult" / "Single_cell_human_kidney_cell_atlas.h5ad"
+# Local scANVI train/map lives under scripts/00_reference_umaps/projection/
+PROJECTION_DIR = Path(__file__).resolve().parents[1] / "projection"
 ATLAS_PY = Path("/data-master/pure-workspace/hmami/conda_envs/atlas/bin/python")
 
 
@@ -152,18 +151,26 @@ def audit_filter() -> None:
         "n_all": n_all,
         "n_kept": n_keep,
         "n_excluded": n_drop,
-        "healthy_adjacent_object": str(HCKA_HEALTHY),
-        "projection_rebuild": str(PROJECTION_PY),
+        "raw_hcka": str(HCKA_FULL),
+        "local_projection_scripts": str(PROJECTION_DIR),
     }
     (tab_dir / "adult_reference_provenance.json").write_text(json.dumps(prov, indent=2))
 
 
 def rebuild_projection() -> None:
-    if not PROJECTION_PY.exists():
-        raise FileNotFoundError(PROJECTION_PY)
+    prepare = PROJECTION_DIR / "01_prepare_references.py"
+    train = PROJECTION_DIR / "02_train_map.py"
+    for p in (prepare, train):
+        if not p.exists():
+            raise FileNotFoundError(p)
     py = ATLAS_PY if ATLAS_PY.exists() else Path(sys.executable)
-    print(f"=== Adult: rebuild HCKA projection ({PROJECTION_PY.name}) ===", flush=True)
-    subprocess.run([str(py), "-u", str(PROJECTION_PY)], check=True, cwd=str(HCKA_DIR))
+    print("=== Adult: local prepare + scANVI train/map ===", flush=True)
+    subprocess.run([str(py), "-u", str(prepare)], check=True, cwd=str(PROJECTION_DIR))
+    subprocess.run(
+        [str(py), "-u", str(train), "--atlas", "adult"],
+        check=True,
+        cwd=str(PROJECTION_DIR),
+    )
 
 
 def main() -> None:
@@ -171,7 +178,7 @@ def main() -> None:
     ap.add_argument(
         "--rebuild-projection",
         action="store_true",
-        help="Also re-run full HCKA healthy+adjacent + organoid projection (slow)",
+        help="Also run local prepare + adult scANVI train/map (slow; needs GPU)",
     )
     args = ap.parse_args()
     audit_filter()
