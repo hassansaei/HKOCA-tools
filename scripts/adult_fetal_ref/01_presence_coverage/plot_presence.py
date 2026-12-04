@@ -428,8 +428,16 @@ def run_ref(ref_name: str) -> None:
 
     # (1) composition
     if ref_name == "adult":
-        with h5py.File(PATHS["adult_meta_broad"], "r") as fm:
-            ref_broad = read_h5_obs_col(fm, "broad_annotation")
+        adult_lab = (
+            PATHS["adult_meta_broad"]
+            if PATHS["adult_meta_broad"].exists()
+            else PATHS["adult_latent"]
+        )
+        with h5py.File(adult_lab, "r") as fm:
+            if "broad_annotation" in fm["obs"]:
+                ref_broad = read_h5_obs_col(fm, "broad_annotation")
+            else:
+                ref_broad = read_h5_obs_col(fm, "fine_annotation")
         fine_to_broad = build_adult_fine_to_broad()
         with h5py.File(PATHS["org_on_adult"], "r") as fo:
             wknn_lab = read_h5_obs_col(fo, "wkNN_label")
