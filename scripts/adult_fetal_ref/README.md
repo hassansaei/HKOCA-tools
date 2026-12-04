@@ -10,9 +10,9 @@ Figures and tables land under `organoid_vs_primary_atlas/{00,01,02,03}_*/`. Each
 
 ### 00 — Reference atlases and UMAPs
 
-Adult reference is the Human Kidney Cell Atlas (HCKA) restricted to healthy/adjacent normal tissue (~599k cells), using the atlas’s broad labels and frozen scANVI UMAP. Fetal reference merges Stewart, Hochane, and Tran for post-fertilization weeks 9–17 (~48k cells), with shared `harmonized_celltype` labels and Harmony integration. Organoid cells are soft-landed onto each reference via a weighted k-nearest-neighbor graph in latent space (label transfer plus soft UMAP coordinates). Presence scoring is not done here — that belongs in 01.
+Adult reference is the Human Kidney Cell Atlas (HCKA) restricted to healthy/adjacent normal tissue (~599k cells). Fetal reference merges Stewart, Hochane, and Tran for post-fertilization weeks 9–17 (~48k cells), with shared `harmonized_celltype` labels and Harmony integration. **scVI → scANVI training and organoid scArches mapping run locally** under `00_reference_umaps/projection/` (prepare → train adult/fetal → wkNN → UMAP landing). Organoid cells are then soft-landed onto each reference UMAP. Presence scoring belongs in 01.
 
-Details: [`00_reference_umaps/README.md`](00_reference_umaps/README.md)
+Details: [`00_reference_umaps/README.md`](00_reference_umaps/README.md) · projection: [`00_reference_umaps/projection/README.md`](00_reference_umaps/projection/README.md)
 
 ### 01 — Presence / coverage
 
@@ -38,9 +38,10 @@ Details: [`03_similarity_score/README.md`](03_similarity_score/README.md)
 
 | Path | Role |
 |---|---|
-| `lib_config.py` | Paths, cell-type maps, colors, TF loader, figure defaults |
-| `mapping_data.py` | Load reference / organoid objects and saved wkNN artifacts |
-| `wknn_mapping/` | Weighted kNN soft landing and label transfer |
+| `lib_config.py` | Paths (local projection outputs), cell-type maps, colors, TF loader, figure defaults |
+| `mapping_data.py` | Load reference / organoid latents from local projection objects |
+| `00_reference_umaps/projection/` | `01_prepare` → `02_train_map` → `03_land_query` |
+| `wknn_mapping/` | Weighted kNN soft landing and label transfer (figure-side) |
 | `r/edger_qlf_org_vs_primary.R` | edgeR QLF model called from the DE Python wrapper |
 
 ## Environment
