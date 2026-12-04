@@ -18,12 +18,11 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from lib_config import ORG_L2_COLORS, PATHS, ROOT, WORKSPACE, apply_fig_style, read_h5_obs_col  # noqa: E402
+from lib_config import ORG_L2_COLORS, PATHS, ROOT, apply_fig_style, read_h5_obs_col  # noqa: E402
 
 apply_fig_style()
 
 OUT = ROOT / "00_reference_umaps" / "full_projection"
-HCKA_FULL = WORKSPACE / "human_kidney_reference_projection" / "Single_cell_human_kidney_cell_atlas.h5ad"
 L2_ORDER = list(ORG_L2_COLORS.keys())
 
 
@@ -53,26 +52,26 @@ def draw_ref(ax, ref_umap: np.ndarray) -> None:
 
 def load_ref_umap(ref: str) -> np.ndarray:
     if ref == "adult":
-        with h5py.File(HCKA_FULL, "r") as f:
-            barcodes = read_h5_obs_col(f, "_index")
-            disease = read_h5_obs_col(f, "disease")
-            site = np.array(
-                [str(x).strip().lower() for x in read_h5_obs_col(f, "sampled_site_condition")],
-                dtype=object,
-            )
-            umap_full = np.asarray(f["obsm"]["X_scANVI_umap"][:], dtype=np.float32)
-        keep = (disease == "normal") & np.isin(site, ["healthy", "adjacent"])
-        ref_umap, ref_bc = umap_full[keep], barcodes[keep]
-        with h5py.File(PATHS["adult_meta_broad"], "r") as f:
-            lat_bc = read_h5_obs_col(f, "_index")
-        pos = {b: i for i, b in enumerate(ref_bc)}
-        return ref_umap[np.array([pos[b] for b in lat_bc], dtype=np.int64)]
+        src = PATHS["adult_umap"] if PATHS["adult_umap"].exists() else PATHS["adult_latent"]
+        with h5py.File(src, "r") as f:
+            if "X_umap_reference" in f["obsm"]:
+                return np.asarray(f["obsm"]["X_umap_reference"][:], dtype=np.float32)
+            if "X_umap" in f["obsm"]:
+                return np.asarray(f["obsm"]["X_umap"][:], dtype=np.float32)
+        raise KeyError(f"{src}: missing reference UMAP")
 
+    src = PATHS["fetal_umap"] if PATHS["fetal_umap"].exists() else PATHS["fetal_latent"]
+    with h5py.File(src, "r") as fs:
+        if "X_umap_reference" in fs["obsm"]:
+            return np.asarray(fs["obsm"]["X_umap_reference"][:], dtype=np.float32)
+        if "X_umap" in fs["obsm"]:
+            return np.asarray(fs["obsm"]["X_umap"][:], dtype=np.float32)
+        if "integrated_barcode" not in fs["obs"]:
+            raise KeyError(f"{src}: no UMAP and no integrated_barcode")
+        scanvi_ibc = read_h5_obs_col(fs, "integrated_barcode")
     with h5py.File(PATHS["fetal_harmony"], "r") as fh:
         harm_bc = read_h5_obs_col(fh, "_index")
         harm_umap = np.asarray(fh["obsm"]["X_umap"][:], dtype=np.float32)
-    with h5py.File(PATHS["fetal_umap"], "r") as fs:
-        scanvi_ibc = read_h5_obs_col(fs, "integrated_barcode")
     harm_pos = {b: i for i, b in enumerate(harm_bc)}
     return harm_umap[np.array([harm_pos[b] for b in scanvi_ibc], dtype=np.int64)]
 
@@ -98,7 +97,7 @@ def plot_level2(ref_umap, org_umap, org_l2, out_png, ref: str) -> None:
         for lab in order
     ]
     ax.legend(handles=handles, loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=False, fontsize=11)
-    style(ax, f"Organoids on {ref} — Level_2")
+    style(ax, f"Organoids on {ref}: Level_2")
     freeze(ax, ref_umap)
     fig.savefig(out_png, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
