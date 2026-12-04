@@ -1,6 +1,9 @@
 #!/usr/bin/env python
 """Build adult / fetal / organoid count objects on a shared gene-symbol order.
 
+Gene list from ``00_build_gene_space.py`` (projection/00_gene_space/gene_space.tsv):
+  adult ∩ Stewart ∩ Hochane ∩ Tran ∩ organoid (~9k genes)
+
 Checkpoints (resume if valid):
   01_reference/adult_counts_shared.h5ad
   01_reference/fetal_counts_shared.h5ad
@@ -27,6 +30,7 @@ import scipy.sparse as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib_projection import (  # noqa: E402
+    GENE_SPACE_PATH,
     OUT,
     PATHS,
     SEED,
@@ -706,8 +710,22 @@ def prepare_organoid(shared_symbols: list[str], org_gmap: np.ndarray) -> ad.AnnD
 def main():
     t0 = time.time()
     np.random.seed(SEED)
-    for p in PATHS.values():
-        require_file(p, str(p.name))
+
+    source_keys = (
+        "adult",
+        "fetal_int",
+        "stewart",
+        "tran",
+        "hochane",
+        "org_counts",
+        "org_labels",
+    )
+    for key in source_keys:
+        require_file(PATHS[key], key)
+    require_file(
+        GENE_SPACE_PATH,
+        "gene_space.tsv (run 00_build_gene_space.py first)",
+    )
 
     shared = load_shared_symbols()
     logger.info("Shared gene symbols (gene_space.tsv): %d", len(shared))
@@ -719,6 +737,7 @@ def main():
         {
             "n_shared_symbols": len(shared),
             "n_mapped": maps["n_mapped"],
+            "gene_space": str(GENE_SPACE_PATH),
             "seed": SEED,
         },
         OUT["logs"] / "01_prepare_gene_map.json",
