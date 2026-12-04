@@ -13,30 +13,33 @@ import pandas as pd
 WORKSPACE = Path("/data-master/pure-workspace/labss/hmami/atlas_shortcut_new_start")
 ROOT = WORKSPACE / "organoid_vs_primary_atlas"
 
-# Input objects (FULL references WITH immune — no "no_immune" objects)
+# Local projection outputs (built by scripts/00_reference_umaps/projection/)
+_PROJ = ROOT / "00_reference_umaps" / "projection"
+
+# Input objects (FULL references WITH immune — no "no_immune" objects).
+# Counts / latents / organoid maps are produced in-project; do not point at
+# organoid_on_primary_projection or other sibling computed folders.
 PATHS = {
     # 600k adult healthy+adjacent reference (598,928 cells)
-    "adult_counts": WORKSPACE
-    / "organoid_on_primary_projection/01_reference/adult_counts_shared.h5ad",
-    "adult_umap": WORKSPACE
-    / "organoid_on_primary_projection/01_reference/adult_scANVI_latent_umap.h5ad",
-    "adult_meta_broad": WORKSPACE
-    / "human_kidney_reference_projection/01_reference/HCKA_healthy_adjacent_reference_scANVI_latent.h5ad",
+    "adult_counts": _PROJ / "01_reference" / "adult_counts_shared.h5ad",
+    "adult_umap": _PROJ / "01_reference" / "adult_scANVI_latent_umap.h5ad",
+    "adult_latent": _PROJ / "01_reference" / "adult_scANVI_latent.h5ad",
+    # Alias used by presence / DE helpers (prefer UMAP object when present)
+    "adult_meta_broad": _PROJ / "01_reference" / "adult_scANVI_latent_umap.h5ad",
     # Fetal weeks 9-17 integrated reference (47,999 cells)
-    "fetal_counts": WORKSPACE
-    / "organoid_on_primary_projection/01_reference/fetal_counts_shared.h5ad",
-    "fetal_umap": WORKSPACE
-    / "organoid_on_primary_projection/01_reference/fetal_scANVI_latent_umap.h5ad",
+    "fetal_counts": _PROJ / "01_reference" / "fetal_counts_shared.h5ad",
+    "fetal_umap": _PROJ / "01_reference" / "fetal_scANVI_latent_umap.h5ad",
+    "fetal_latent": _PROJ / "01_reference" / "fetal_scANVI_latent.h5ad",
     "fetal_harmony": ROOT
     / "00_reference_umaps/objects/fetal_weeks_9_17_harmony_integrated.h5ad",
     # Organoid atlas & projections onto adult and fetal references (847,399 cells)
-    "organoid_counts": WORKSPACE
-    / "organoid_on_primary_projection/02_query/organoid_counts_shared.h5ad",
-    "org_on_adult": WORKSPACE
-    / "organoid_on_primary_projection/04_projection/organoid_on_adult_umap.h5ad",
-    "org_on_fetal": WORKSPACE
-    / "organoid_on_primary_projection/04_projection/organoid_on_fetal_umap.h5ad",
-    # External gene resources
+    "organoid_counts": _PROJ / "02_query" / "organoid_counts_shared.h5ad",
+    "org_on_adult": _PROJ / "04_projection" / "organoid_on_adult_umap.h5ad",
+    "org_on_fetal": _PROJ / "04_projection" / "organoid_on_fetal_umap.h5ad",
+    "org_mapped_adult": _PROJ / "04_projection" / "organoid_mapped_adult.h5ad",
+    "org_mapped_fetal": _PROJ / "04_projection" / "organoid_mapped_fetal.h5ad",
+    # Local gene resources
+    "gene_space": ROOT / "00_reference_umaps" / "inputs" / "gene_space.tsv",
     "tf_csv": ROOT
     / "scripts/03_similarity_score/TF_names_Lambert_v1.01.csv",
     "gmt_dir": Path("/home/hmami/.cache/gseapy"),
@@ -297,11 +300,10 @@ def load_human_tfs() -> list[str]:
 
 def build_adult_fine_to_broad() -> dict[str, str]:
     """Map each adult fine_annotation to its dominant non-NA broad_annotation."""
-    with h5py.File(PATHS["adult_umap"], "r") as f1, h5py.File(
-        PATHS["adult_meta_broad"], "r"
-    ) as f2:
-        fine = read_h5_obs_col(f1, "fine_annotation")
-        broad = read_h5_obs_col(f2, "broad_annotation")
+    src = PATHS["adult_umap"] if PATHS["adult_umap"].exists() else PATHS["adult_latent"]
+    with h5py.File(src, "r") as f:
+        fine = read_h5_obs_col(f, "fine_annotation")
+        broad = read_h5_obs_col(f, "broad_annotation")
     df = pd.DataFrame({"fine": fine, "broad": broad})
     non_na = df[df["broad"] != "NA"]
     mapping = (
