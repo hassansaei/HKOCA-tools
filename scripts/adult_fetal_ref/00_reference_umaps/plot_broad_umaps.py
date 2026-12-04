@@ -33,11 +33,8 @@ from lib_config import (  # noqa: E402
 
 apply_fig_style()
 
-HCKA_FULL = (
-    WORKSPACE
-    / "human_kidney_reference_projection"
-    / "Single_cell_human_kidney_cell_atlas.h5ad"
-)
+# Prefer local scANVI UMAP from projection/; raw HCKA only for audit upstream.
+HCKA_RAW = WORKSPACE / "fetal_adult" / "Single_cell_human_kidney_cell_atlas.h5ad"
 
 # High-contrast categorical colors (avoid near-shades within lineages).
 ADULT_BROAD_COLORS = {
@@ -224,35 +221,28 @@ def plot_broad_umap(
 
 
 def run_adult() -> None:
-    print("=== Adult broad annotation UMAP (X_scANVI_umap) ===", flush=True)
-    with h5py.File(HCKA_FULL, "r") as f:
-        barcodes = read_h5_obs_col(f, "_index")
-        disease = read_h5_obs_col(f, "disease")
-        site = np.array(
-            [str(x).strip().lower() for x in read_h5_obs_col(f, "sampled_site_condition")],
-            dtype=object,
-        )
-        broad = read_h5_obs_col(f, "broad_annotation")
-        umap_full = np.asarray(f["obsm"]["X_scANVI_umap"][:], dtype=np.float32)
-
-    keep = (disease == "normal") & np.isin(site, ["healthy", "adjacent"])
-    ref_umap = umap_full[keep]
-    ref_broad = broad[keep]
-    ref_bc = barcodes[keep]
-
-    with h5py.File(PATHS["adult_meta_broad"], "r") as f:
-        lat_bc = read_h5_obs_col(f, "_index")
-    pos = {b: i for i, b in enumerate(ref_bc)}
-    order = np.array([pos[b] for b in lat_bc], dtype=np.int64)
-    ref_umap = ref_umap[order]
-    ref_broad = ref_broad[order]
-    print(f"  n = {len(ref_broad):,} healthy/adjacent cells", flush=True)
+    print("=== Adult broad annotation UMAP (local scANVI) ===", flush=True)
+    src = PATHS["adult_umap"] if PATHS["adult_umap"].exists() else PATHS["adult_latent"]
+    with h5py.File(src, "r") as f:
+        if "X_umap_reference" in f["obsm"]:
+            ref_umap = np.asarray(f["obsm"]["X_umap_reference"][:], dtype=np.float32)
+            umap_key = "X_umap_reference"
+        elif "X_umap" in f["obsm"]:
+            ref_umap = np.asarray(f["obsm"]["X_umap"][:], dtype=np.float32)
+            umap_key = "X_umap"
+        else:
+            raise KeyError(f"{src}: missing reference UMAP (run projection/05_umap_on_reference.py)")
+        if "broad_annotation" in f["obs"]:
+            ref_broad = read_h5_obs_col(f, "broad_annotation")
+        else:
+            ref_broad = read_h5_obs_col(f, "fine_annotation")
+    print(f"  n = {len(ref_broad):,} healthy/adjacent cells from {src.name}", flush=True)
 
     tab = plot_broad_umap(
         ref_umap,
         ref_broad,
         DIRS["00_fig"] / "adult_UMAP_broad_annotation.png",
-        title=f"Adult kidney — broad annotation (scANVI UMAP, n = {len(ref_broad):,})",
+        title=f"Adult kidney: broad annotation (scANVI UMAP, n = {len(ref_broad):,})",
         color_map=ADULT_BROAD_COLORS,
         point_size=0.55,
         alpha=0.40,
@@ -261,11 +251,12 @@ def run_adult() -> None:
     (DIRS["00_tab"] / "adult_umap_source.json").write_text(
         json.dumps(
             {
-                "umap_source": str(HCKA_FULL),
-                "umap_key": "X_scANVI_umap",
+                "umap_source": str(src),
+                "umap_key": umap_key,
                 "label_key": "broad_annotation",
                 "filter": "disease==normal & sampled_site_condition in {healthy,adjacent}",
                 "n_cells": int(len(ref_broad)),
+                "raw_hcka": str(HCKA_RAW),
             },
             indent=2,
         )
@@ -283,7 +274,7 @@ def run_fetal() -> None:
         harm_umap,
         harm_broad,
         DIRS["00_fig"] / "fetal_UMAP_broad_annotation.png",
-        title=f"Fetal kidney — harmonized cell type (Harmony UMAP, n = {len(harm_broad):,})",
+        title=f"Fetal kidney: harmonized cell type (Harmony UMAP, n = {len(harm_broad):,})",
         color_map=FETAL_HARM_COLORS,
         point_size=2.2,
         alpha=0.55,
