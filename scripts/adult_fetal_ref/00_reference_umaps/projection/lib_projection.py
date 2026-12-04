@@ -47,10 +47,10 @@ PATHS = {
     "org_labels": WORKSPACE
     / "reannotation"
     / "scpoli_integrated_leiden_res2.0_clean_reannotated_final.h5ad",
-    "gene_space": SECTION / "inputs" / "gene_space.tsv",
 }
 
 OUT = {
+    "gene_space": PROJ / "00_gene_space",
     "reference": PROJ / "01_reference",
     "query": PROJ / "02_query",
     "models": PROJ / "03_models",
@@ -59,6 +59,9 @@ OUT = {
     "figures": PROJ / "06_figures",
     "logs": PROJ / "logs",
 }
+
+# Shared gene list produced by 00_build_gene_space.py (not an external input).
+GENE_SPACE_PATH = OUT["gene_space"] / "gene_space.tsv"
 
 KNN_K = WKNN_K = 100
 RANDOM_SEED = SEED
@@ -293,8 +296,17 @@ def checkpoint_valid(path: Path, required_obs: list[str] | None = None) -> bool:
 
 
 def load_shared_symbols() -> list[str]:
-    """Gene order for scVI mapping: all symbols in local gene_space.tsv."""
-    require_file(PATHS["gene_space"], "gene_space.tsv")
-    gs = pd.read_csv(PATHS["gene_space"], sep="\t")
+    """Gene order for scVI mapping from projection/00_gene_space/gene_space.tsv.
+
+    Run ``00_build_gene_space.py`` first. Same ~9k adult∩fetal∩organoid list
+    for both atlases.
+    """
+    require_file(
+        GENE_SPACE_PATH,
+        "gene_space.tsv (run 00_build_gene_space.py first)",
+    )
+    gs = pd.read_csv(GENE_SPACE_PATH, sep="\t")
+    if "symbol" not in gs.columns:
+        raise KeyError(f"{GENE_SPACE_PATH} missing 'symbol' column")
     symbols, _ = make_unique_symbol_index(gs["symbol"].tolist())
     return symbols
