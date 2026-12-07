@@ -11,7 +11,11 @@ F-test.
 
 ## Idea
 
-Disease vs atlas can mix true disease effects with organoid-line or protocol differences relative to a broad reference. The isogenic contrast (disease vs 2G9) is the within-study disease call; the double difference asks whether that signal remains after correcting both disease and 2G9 against the same atlas pool.
+Disease vs atlas can mix true disease effects with organoid-line or protocol
+differences relative to a broad reference. The isogenic contrast (disease vs
+2G9) is the within-study disease call; the double difference asks whether that
+signal remains after correcting both disease and 2G9 against the same atlas
+pool.
 
 ```text
 double_diff = (disease − atlas_D) − (2G9 − atlas_C)
@@ -28,9 +32,30 @@ Y-linked / XIST.
 
 ## Scripts
 
+### `scripts/project_alport.py`
+
+Projects Moderate (`1C3_B1`) and Severe (`2F10_B1`) onto the reannotated atlas.
+This is the projection used for the DEG / double-diff analysis below.
+
+1. Load preprocessed query counts
+   (`alport_projection/data/query/sct_prepared_rna_counts.h5ad`).
+2. Align genes to the local scPoli reference panel.
+3. Run scPoli query surgery (50 epochs, 40 pretrain, `eta=10`).
+4. Transfer Level_2 labels and snap-NN place cells on atlas UMAP (`k=30`).
+5. Write `alport_projection/projections/alport_projected.h5ad`.
+
+Helpers: `scripts/scpoli_helpers.py`.
+
+**Query preprocessing (upstream of this script):** the counts object comes from
+the HKOCA-tools pipeline on GSE281081 samples (CellBender → QC → per-sample
+SCTransform prep → export of **RNA assay raw counts**, not SCT residuals).
+That HKOCA run also produced an earlier projection onto the Master Atlas; this
+package re-projects the same counts onto the **local reannotated** atlas /
+`scPoli_Reference_Model_leiden_res2.0_clean` model.
+
 ### `scripts/run_pipeline.py`
 
-Only entry point. Orchestrates the full run:
+Main analysis entry point (assumes `alport_projected.h5ad` already exists):
 
 1. Load atlas obs + latent embedding, and the disease projection object.
 2. Select day 20–25 anchors: 2G9 podocytes, and atlas podocytes excluding 2G9
@@ -46,7 +71,7 @@ Only entry point. Orchestrates the full run:
 
 ### `scripts/lib.py`
 
-Shared helpers used by the entry point:
+Shared helpers for `run_pipeline.py`:
 
 - Default paths to the three h5ad objects (overridable via env vars)
 - Constants: `k`, age window, LFC / FDR / detection cuts, disease and 2G9
@@ -65,6 +90,11 @@ HNOCA-style weighted kNN. Builds a query×reference weight matrix with
 then row-normalizes weights so each query cell gets a soft metacell as a
 weighted mean of reference expression.
 
+### `scripts/scpoli_helpers.py`
+
+scArches / scPoli helpers used by `project_alport.py` (gene alignment, model
+load, latent extraction, prototype classification).
+
 ---
 
 ## Input objects
@@ -75,9 +105,11 @@ Defaults resolve under `alport_projection/`:
 |---|---|
 | Atlas counts and cell metadata | `data/atlas/annotated_reannotated.h5ad` |
 | Atlas latent (`X_emb`) | `data/atlas/scpoli_integrated_reannotated_final.h5ad` |
+| scPoli reference model | `data/model/scPoli_Reference_Model_leiden_res2.0_clean/` |
+| Query counts (pre-projection) | `data/query/sct_prepared_rna_counts.h5ad` |
 | Disease projection | `projections/alport_projected.h5ad` |
 
-Override if needed:
+Override analysis paths if needed:
 
 ```bash
 export ALPORT_ANNOTATED=/path/to/annotated.h5ad
@@ -131,13 +163,23 @@ Kidney-related terms are selected by keyword for the main GSEA figure.
 
 ## How to run
 
+Projection (only needed if `projections/alport_projected.h5ad` is missing or
+should be refreshed):
+
+```bash
+cd repro_double_diff_gsea_fdr05
+/data-master/pure-workspace/hmami/conda_envs/atlas/bin/python -u scripts/project_alport.py
+```
+
+Double-diff + GSEA:
+
 ```bash
 cd repro_double_diff_gsea_fdr05
 /data-master/pure-workspace/hmami/conda_envs/atlas/bin/python -u scripts/run_pipeline.py
 ```
 
-Runtime is long: large object load, three wkNN matches, and GSEA permutations.
-Progress is printed to stdout (also useful to tee into `run_pipeline.log`).
+Runtime is long: object load, three wkNN matches, and GSEA permutations
+(plus scPoli surgery if you re-run projection). Progress is printed to stdout.
 
 ---
 
@@ -145,6 +187,7 @@ Progress is printed to stdout (also useful to tee into `run_pipeline.log`).
 
 | Path | Content |
 |---|---|
+| `../../../../projections/alport_projected.h5ad` | Disease projection (from `project_alport.py`) |
 | `contrasts/*/tables/01_pairedF_deg.tsv` | Per-contrast DEG table from this run |
 | `contrasts/*/tables/00_matching_diagnostics.tsv` | Per-query matching weights |
 | `tables/00_summary.csv` | Counts, Spearman ρ, concordance |
@@ -163,7 +206,12 @@ Folder layout:
 repro_double_diff_gsea_fdr05/
   README.md
   gene_sets/          # GMT files
-  scripts/            # run_pipeline.py, lib.py, metacell_matching.py
+  scripts/
+    project_alport.py
+    scpoli_helpers.py
+    run_pipeline.py
+    lib.py
+    metacell_matching.py
   contrasts/          # intermediate DE from this run
   tables/
   figures/
