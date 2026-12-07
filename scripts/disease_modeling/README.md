@@ -46,12 +46,13 @@ This is the projection used for the DEG / double-diff analysis below.
 
 Helpers: `scripts/scpoli_helpers.py`.
 
-**Query preprocessing (upstream of this script):** the counts object comes from
-the HKOCA-tools pipeline on GSE281081 samples (CellBender → QC → per-sample
-SCTransform prep → export of **RNA assay raw counts**, not SCT residuals).
-That HKOCA run also produced an earlier projection onto the Master Atlas; this
-package re-projects the same counts onto the **local reannotated** atlas /
-`scPoli_Reference_Model_leiden_res2.0_clean` model.
+**Query preprocessing (upstream of this script):** we used
+[HKOCA-tools](https://github.com/hassansaei/HKOCA-tools) for all steps up to
+(but not including) projection on GSE281081 samples: CellBender → QC →
+annotation → per-sample SCTransform prep → export of **RNA assay raw counts**
+(not SCT residuals) as `sct_prepared_rna_counts.h5ad`. Projection onto the
+**local reannotated** atlas / `scPoli_Reference_Model_leiden_res2.0_clean` is
+done here with `project_alport.py`.
 
 ### `scripts/run_pipeline.py`
 
@@ -181,39 +182,5 @@ cd repro_double_diff_gsea_fdr05
 Runtime is long: object load, three wkNN matches, and GSEA permutations
 (plus scPoli surgery if you re-run projection). Progress is printed to stdout.
 
----
 
-## Outputs
 
-| Path | Content |
-|---|---|
-| `../../../../projections/alport_projected.h5ad` | Disease projection (from `project_alport.py`) |
-| `contrasts/*/tables/01_pairedF_deg.tsv` | Per-contrast DEG table from this run |
-| `contrasts/*/tables/00_matching_diagnostics.tsv` | Per-query matching weights |
-| `tables/00_summary.csv` | Counts, Spearman ρ, concordance |
-| `tables/02_double_diff_all_genes.csv` | Full merge with flags |
-| `tables/03_isogenic_DEGs_double_diff.csv` | Isogenic calls that pass detection |
-| `tables/04_alport_associated_genes.csv` | Final Alport gene list |
-| `tables/10_GSEA_full.tsv` | Full GSEA table |
-| `figures/02_isogenic_vs_double_diff.png` | Isogenic logFC vs double difference |
-| `figures/04a_gsea_up.png` / `04b_…` / `04c_…` / `04d_…` | GSEA bar plots (04c = kidney) |
-| `gsea/` | GSEA TSV copies |
-| `run_meta.json` | Run settings + Alport gene list |
-
-Folder layout:
-
-```text
-repro_double_diff_gsea_fdr05/
-  README.md
-  gene_sets/          # GMT files
-  scripts/
-    project_alport.py
-    scpoli_helpers.py
-    run_pipeline.py
-    lib.py
-    metacell_matching.py
-  contrasts/          # intermediate DE from this run
-  tables/
-  figures/
-  gsea/
-```
