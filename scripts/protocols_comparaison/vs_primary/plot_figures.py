@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Pairwise ΔNES heatmaps from tables/ """
+"""Pairwise ΔNES heatmaps from tables/ (all terms + kidney-focused)."""
 from __future__ import annotations
 
 import re
@@ -23,6 +23,25 @@ from lib_config import DIRS, apply_fig_style, ensure_dirs  # noqa: E402
 
 apply_fig_style()
 
+SCOPES = (
+    (
+        "all",
+        DIRS["tab_pairwise_all"],
+        DIRS["fig_pairwise_all"],
+        "_protocol_pairwise_all_heatmap.csv",
+        "_protocol_pairwise_all_heatmap.png",
+        "all terms",
+    ),
+    (
+        "kidney",
+        DIRS["tab_pairwise_kidney"],
+        DIRS["fig_pairwise_kidney"],
+        "_protocol_pairwise_kidney_heatmap.csv",
+        "_protocol_pairwise_kidney_heatmap.png",
+        "kidney-focused",
+    ),
+)
+
 
 def clean_term(term: str, max_len: int = 58) -> str:
     s = re.sub(r"^\[.*?\]\s*", "", str(term))
@@ -30,9 +49,18 @@ def clean_term(term: str, max_len: int = 58) -> str:
     return s[: max_len - 1] + "…" if len(s) > max_len else s
 
 
-def plot_one(piv: pd.DataFrame, primary: str, cell_type: str, out_png: Path) -> None:
+def plot_one(
+    piv: pd.DataFrame,
+    primary: str,
+    cell_type: str,
+    out_png: Path,
+    scope_label: str,
+) -> None:
     vmax = max(float(np.nanmax(np.abs(piv.to_numpy(dtype=float)))), 1.0)
-    title = f"{pretty_l2(cell_type)}: protocol contrasts vs {primary} (ΔNES)"
+    title = (
+        f"{pretty_l2(cell_type)}: protocol contrasts vs {primary} "
+        f"(ΔNES, {scope_label})"
+    )
     fig, ax = plt.subplots(figsize=(9.5, max(6.5, 0.30 * len(piv) + 2.2)))
     sns.heatmap(
         piv,
@@ -61,23 +89,31 @@ def plot_one(piv: pd.DataFrame, primary: str, cell_type: str, out_png: Path) -> 
 
 def main() -> None:
     ensure_dirs()
-    for p in DIRS["fig_pairwise"].glob("*.csv"):
-        p.unlink()
-
-    csvs = sorted(DIRS["tab_pairwise"].glob("*_protocol_pairwise_kidney_heatmap.csv"))
-    if not csvs:
-        raise SystemExit(f"No matrices in {DIRS['tab_pairwise']}; run run_analysis.py first")
-    for csv in csvs:
-        piv = pd.read_csv(csv, index_col=0)
-        stem = csv.name.replace("_protocol_pairwise_kidney_heatmap.csv", "")
-        parts = stem.split("__", 1)
-        if len(parts) != 2:
+    n_ok = 0
+    for scope, tab_dir, fig_dir, csv_suffix, png_suffix, scope_label in SCOPES:
+        for p in fig_dir.glob("*.png"):
+            p.unlink()
+        csvs = sorted(tab_dir.glob(f"*{csv_suffix}"))
+        if not csvs:
+            print(f"[{scope}] no matrices in {tab_dir}; skip", flush=True)
             continue
-        primary, cell_type = parts
-        out = DIRS["fig_pairwise"] / f"{stem}_protocol_pairwise_kidney_heatmap.png"
-        plot_one(piv, primary, cell_type, out)
-        print(f"Wrote {out.name}", flush=True)
-    print(f"Figures done → {DIRS['fig_pairwise']}", flush=True)
+        for csv in csvs:
+            piv = pd.read_csv(csv, index_col=0)
+            stem = csv.name.replace(csv_suffix, "")
+            parts = stem.split("__", 1)
+            if len(parts) != 2:
+                continue
+            primary, cell_type = parts
+            out = fig_dir / f"{stem}{png_suffix}"
+            plot_one(piv, primary, cell_type, out, scope_label)
+            print(f"Wrote {scope}: {out.name}", flush=True)
+            n_ok += 1
+    if n_ok == 0:
+        raise SystemExit("No matrices found; run run_analysis.py first")
+    print(
+        f"Figures done → {DIRS['fig_pairwise_all']} and {DIRS['fig_pairwise_kidney']}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
