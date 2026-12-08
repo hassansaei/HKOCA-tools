@@ -1,0 +1,120 @@
+# Accepted post-integration reannotation remaps.
+#
+# Clusters are per-Level_1 Leiden resolution 1.5 IDs computed on scPoli X_emb
+# (see audit/01_cluster_lineages_leiden1.5.py). Nephron cluster 2 was further split
+# into 2_sub0 / 2_sub1 / 2_sub2 on X_emb.
+#
+# n_cells_expected: sizes from the original audit (sanity check only).
+
+remaps:
+  - lineage_before: Stromal_cells
+    cluster: "13"
+    n_cells_expected: 14413
+    to_Level_1: Nephron
+    to_Level_2: Nephron_progenitor_cells
+    to_Level_3: Nephron_progenitor_cells
+    note: Strong Nephron markers (PAX2/8, EPCAM, LYPD1); low stromal.
+
+  - lineage_before: Off_target_cells
+    cluster: "10"
+    n_cells_expected: 8252
+    to_Level_1: Nephron
+    to_Level_2: Proliferative_nephron
+    to_Level_3: Proliferative_nephron
+    note: PAX2/8 + high cycle markers; not off-target.
+
+  - lineage_before: Nephron
+    cluster: "2_sub0"
+    n_cells_expected: 7439
+    to_Level_1: Stromal_cells
+    to_Level_2: S2
+    to_Level_3: S2
+    note: Stromal signature (PDGFRA, COL14A1); negative Nephron score.
+
+  - lineage_before: Nephron
+    cluster: "14"
+    n_cells_expected: 6143
+    to_Level_1: Nephron
+    to_Level_2: Proliferative_nephron
+    to_Level_3: Proliferative_nephron
+    note: Highest proliferation in Nephron + PAX2/8.
+
+  - lineage_before: Nephron
+    cluster: "2_sub1"
+    n_cells_expected: 5581
+    to_Level_1: Nephron
+    to_Level_2: Proliferative_nephron
+    to_Level_3: Proliferative_nephron
+    note: PAX2/8 + cycle markers; no stromal/segmental signal.
+
+  - lineage_before: Nephron
+    cluster: "2_sub2"
+    n_cells_expected: 5237
+    to_Level_1: Nephron
+    to_Level_2: Nephron_progenitor_cells
+    to_Level_3: Nephron_progenitor_cells
+    note: Retained as NPC (PAX2/8, EPCAM, LYPD1).
+
+  - lineage_before: Stromal_cells
+    cluster: "20"
+    n_cells_expected: 4305
+    to_Level_1: Nephron
+    to_Level_2: Nephron_progenitor_cells
+    to_Level_3: Nephron_progenitor_cells
+    note: Strong Nephron score; kept NPC (not prolif.) due to CDH6/LYPD1.
+
+  - lineage_before: Nephron
+    cluster: "19"
+    n_cells_expected: 3969
+    to_Level_1: Nephron
+    to_Level_2: Proliferative_nephron
+    to_Level_3: Proliferative_nephron
+    note: Clean PAX2/8 + cycle markers; segmental ~0.
+
+  - lineage_before: Nephron
+    cluster: "25"
+    n_cells_expected: 2006
+    to_Level_1: Off_target_cells
+    to_Level_2: Off_target_cells
+    to_Level_3: Off_target_cells
+    note: Negative Nephron score; mixed neural/off-target.
+
+  - lineage_before: Off_target_cells
+    cluster: "29"
+    n_cells_expected: 1448
+    to_Level_1: Stromal_cells
+    to_Level_2: S2
+    to_Level_3: S2
+    note: Strong PDGFRA / COL14A1 / PRRX1.
+
+  - lineage_before: Stromal_cells
+    cluster: "26"
+    n_cells_expected: 110
+    to_Level_1: Ureteric_Epithelium
+    to_Level_2: Collecting_duct
+    to_Level_3: Collecting_duct
+    note: AQP2 / GATA3 / EPCAM.
+
+  - lineage_before: undifferentiated_pluripotent_cells
+    cluster: "32"
+    n_cells_expected: 93
+    to_Level_1: Endothelial_cells
+    to_Level_2: Endothelial_cells
+    to_Level_3: Endothelial_cells
+    note: KDR / PECAM1; no pluripotency markers.
+
+  - lineage_before: Off_target_cells
+    cluster: "34"
+    n_cells_expected: 37
+    to_Level_1: Nephron
+    to_Level_2: Proximal_tubule
+    to_Level_3: Dev_PT
+    note: CUBN / LRP2 / PAX2/8.
+
+  - lineage_before: Off_target_cells
+    cluster: "35"
+    n_cells_expected: 27
+    to_Level_1: Endothelial_cells
+    to_Level_2: Endothelial_cells
+    to_Level_3: Endothelial_cells
+    note: KDR / PECAM1.

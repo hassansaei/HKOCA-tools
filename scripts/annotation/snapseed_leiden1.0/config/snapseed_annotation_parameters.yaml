@@ -1,0 +1,13 @@
+script: scripts/annotate_snapseed_v5.py
+markers: markers/snapseed_markers_v5.yaml
+
+# concat → Leiden (--cluster-only) → Snapseed on clustered object
+input_h5ad: /data-master/pure-workspace/labss/hmami/atlas_shortcut/concatenated_filtered_singlets_important_columns.h5ad
+clustered_h5ad: /data-master/pure-workspace/labss/hmami/atlas_shortcut/annotation_snapseed_v5/clustered_leiden_res1.0.h5ad
+output_dir: /data-master/pure-workspace/labss/hmami/atlas_shortcut/annotation_snapseed_v5
+annotated_h5ad: /data-master/pure-workspace/labss/hmami/atlas_shortcut/annotation_snapseed_v5/annotated_snapseed_v5_leiden_res1.0.h5ad
+
+cluster_key: leiden_res_1.0
+resolution: 1.0
+score_flag_threshold: 0.6
+method: snapseed.annotate_hierarchy

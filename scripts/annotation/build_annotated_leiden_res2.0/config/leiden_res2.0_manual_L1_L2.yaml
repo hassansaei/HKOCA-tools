@@ -1,0 +1,30 @@
+# Manual Level_1 / Level_2 from Leiden res=2.0 (scPoli embedding).
+# Format: Level_1 -> Level_2 -> list of leiden_scpoli_res2.0 cluster IDs
+# Off_target: Level_2 = Off_target_cells; SnapSeed subtypes go to Level_3 only.
+#
+# Revision: cluster 36 → Proliferative_stroma; cluster 18 → S2 (stroma).
+# No Proliferative_tubule.
+
+cluster_key: leiden_scpoli_res2.0
+
+assignments:
+  Nephron:
+    Nephron_progenitor_cells: [15, 7, 3, 2]
+    Podocytes: [0, 1, 40]
+    Proximal_tubule: [13, 38]
+    PEC-like: [6]
+    LOH: [5]
+    Distal_tubule: [4, 52]
+  Ureteric_Epithelium:
+    Collecting_duct: [23]
+  Stromal_cells:
+    Proliferative_stroma: [28, 17, 10, 16, 41, 36]
+    S1: [20, 25, 22, 34]
+    S2: [33, 31, 12, 27, 21, 32, 18]
+    S3: [30, 37]
+  Endothelial_cells:
+    Endothelial_cells: [43]
+  Off_target_cells:
+    Off_target_cells: [44, 39, 24, 29, 26, 48, 35, 8, 42, 47, 46, 45, 11, 14, 9, 19]
+  undifferentiated_pluripotent_cells:
+    undifferentiated_pluripotent_cells: [49, 50, 51]

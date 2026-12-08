@@ -1,0 +1,5 @@
+script: scripts/drop_cluster_10.py
+input: /data-master/pure-workspace/labss/hmami/atlas_shortcut/annotation_snapseed_v5/clustered_leiden_res1.0.h5ad
+output: /data-master/pure-workspace/labss/hmami/atlas_shortcut/clustering_res1.0/clustered_leiden_res1.0_drop_c10.h5ad
+cluster_key: leiden_res_1.0
+drop: "10"
