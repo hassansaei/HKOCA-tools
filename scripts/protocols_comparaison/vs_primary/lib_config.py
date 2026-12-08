@@ -14,8 +14,14 @@ PATHS = {
 }
 
 DIRS = {
-    "fig_pairwise": CLEAN_ROOT / "figures/pairwise_l2",
-    "tab_pairwise": CLEAN_ROOT / "tables/pairwise_l2",
+    # Backward-compatible aliases → kidney scope
+    "fig_pairwise": CLEAN_ROOT / "figures/pairwise_l2_kidney",
+    "tab_pairwise": CLEAN_ROOT / "tables/pairwise_l2_kidney",
+    "fig_pairwise_kidney": CLEAN_ROOT / "figures/pairwise_l2_kidney",
+    "tab_pairwise_kidney": CLEAN_ROOT / "tables/pairwise_l2_kidney",
+    "fig_pairwise_all": CLEAN_ROOT / "figures/pairwise_l2_all",
+    "tab_pairwise_all": CLEAN_ROOT / "tables/pairwise_l2_all",
+    "tab_docs": CLEAN_ROOT / "tables",
     "logs": CLEAN_ROOT / "logs",
 }
 
