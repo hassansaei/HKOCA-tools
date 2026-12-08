@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Protocol pairwise ΔNES vs adult/fetal primary"""
+"""Protocol pairwise ΔNES vs adult/fetal primary (all terms + kidney-focused)."""
 from __future__ import annotations
 
 import sys
@@ -15,8 +15,9 @@ sys.path.insert(0, str(HERE / "_lib"))
 from kidney_utils import (  # noqa: E402
     FDR_GSEA,
     PAIRWISE_PROTOCOLS,
+    go_parent_table,
     kidney_go_ids,
-    protocol_nes_kidney,
+    protocol_nes,
     transport_go_ids,
 )
 from lib_config import (  # noqa: E402
@@ -29,11 +30,18 @@ from lib_config import (  # noqa: E402
     ensure_dirs,
 )
 
+SCOPES = (
+    ("all", DIRS["tab_pairwise_all"], "protocol_pairwise_all_heatmap.csv"),
+    ("kidney", DIRS["tab_pairwise_kidney"], "protocol_pairwise_kidney_heatmap.csv"),
+)
+
 
 def compute_pairwise_matrix(
     gsea: pd.DataFrame,
     primary: str,
     cell_type: str,
+    *,
+    scope: str,
     ontology: set[str],
     ontology_transport: set[str],
     top_terms: int = 40,
@@ -41,8 +49,14 @@ def compute_pairwise_matrix(
     nes_cache: dict[str, pd.Series] = {}
     fdr_cache: dict[str, pd.Series] = {}
     for proto in PROTOCOLS_3:
-        nes, fdr = protocol_nes_kidney(
-            gsea, primary, cell_type, proto, ontology, ontology_transport
+        nes, fdr = protocol_nes(
+            gsea,
+            primary,
+            cell_type,
+            proto,
+            scope=scope,
+            ontology=ontology,
+            ontology_transport=ontology_transport,
         )
         nes_cache[proto] = nes
         fdr_cache[proto] = fdr
@@ -78,10 +92,22 @@ def compute_pairwise_matrix(
     return piv
 
 
+def _clear_csv_dir(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    for p in path.glob("*.csv"):
+        p.unlink()
+
+
 def main() -> None:
     ensure_dirs()
-    for p in DIRS["fig_pairwise"].glob("*.csv"):
-        p.unlink()
+    for _, tab_dir, _ in SCOPES:
+        _clear_csv_dir(tab_dir)
+
+    # Document curated GO parents used by the kidney filter
+    parents = go_parent_table()
+    parents_out = DIRS["tab_docs"] / "kidney_go_parent_terms.csv"
+    parents.to_csv(parents_out, index=False)
+    print(f"Wrote {parents_out.name} ({len(parents)} parents)", flush=True)
 
     gsea_path = PATHS["gsea_all"]
     if not gsea_path.exists():
@@ -98,17 +124,27 @@ def main() -> None:
         print(f"=== {primary}: {len(cts)} L2 types ===", flush=True)
         for ct in cts:
             safe = ct.replace("/", "-")
-            piv = compute_pairwise_matrix(
-                gsea, primary, ct, ontology, ontology_transport
-            )
-            if piv is None:
-                print(f"  skip {primary}/{ct}", flush=True)
-                continue
-            out = DIRS["tab_pairwise"] / f"{primary}__{safe}_protocol_pairwise_kidney_heatmap.csv"
-            piv.to_csv(out)
-            print(f"  wrote {out.name}", flush=True)
-            n_ok += 1
-    print(f"Analysis done: {n_ok} matrices → {DIRS['tab_pairwise']}", flush=True)
+            for scope, tab_dir, suffix in SCOPES:
+                piv = compute_pairwise_matrix(
+                    gsea,
+                    primary,
+                    ct,
+                    scope=scope,
+                    ontology=ontology,
+                    ontology_transport=ontology_transport,
+                )
+                if piv is None:
+                    print(f"  skip {scope}/{primary}/{ct}", flush=True)
+                    continue
+                out = tab_dir / f"{primary}__{safe}_{suffix}"
+                piv.to_csv(out)
+                print(f"  wrote {scope}: {out.name}", flush=True)
+                n_ok += 1
+    print(
+        f"Analysis done: {n_ok} matrices → "
+        f"{DIRS['tab_pairwise_all']} and {DIRS['tab_pairwise_kidney']}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
