@@ -6,7 +6,7 @@ Two input CLIs
 ``hkoca cellbender mtx``  CellRanger MTX directory (matrix/features/barcodes)
 
 Environment: ``conda/environment_cellbender.yaml``
-Cluster image: ``conda/cellbender_v0.3.2_updated.def``
+Cluster image: ``conda/cellbender_v0.3.2_updated.def`` (legacy 0.3.2; env YAML pins 0.4.0)
 """
 
 from __future__ import annotations

@@ -12,3 +12,4 @@ __pycache__/
 .agent-style/
 AGENTS.md
 .cursorrules
+graphify-out/

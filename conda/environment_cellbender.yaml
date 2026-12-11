@@ -1,4 +1,4 @@
-# hkoca_cellbender: torch 2.1.2+cu121 (A100 + H100), cellbender 0.3.2, dill
+# hkoca_cellbender: torch 2.1.2+cu121 (A100 + H100), cellbender 0.4.0, dill
 name: hkoca_cellbender
 channels:
   - conda-forge
@@ -12,4 +12,4 @@ dependencies:
       - "numpy<2"
       - torch==2.1.2
       - dill
-      - cellbender==0.3.2
+      - cellbender==0.4.0
