@@ -123,6 +123,10 @@ def build_command(exe: str, job: SampleJob, cfg: CellBenderConfig) -> list[str]:
     ]
     if p.expected_cells is not None:
         cmd.extend(["--expected-cells", str(p.expected_cells)])
+    if p.force_cell_umi_prior is not None:
+        cmd.extend(["--force-cell-umi-prior", str(p.force_cell_umi_prior)])
+    if p.force_empty_umi_prior is not None:
+        cmd.extend(["--force-empty-umi-prior", str(p.force_empty_umi_prior)])
     if p.cuda:
         cmd.append("--cuda")
     return cmd
@@ -168,10 +172,13 @@ def run_jobs(
     logger.info("Config: %s", cfg.config_path)
     logger.info("Mode: %s | samples: %d", mode, len(jobs))
     logger.info(
-        "Params: epochs=%s expected_cells=%s droplets=%s lr=%s threads=%s cuda=%s",
+        "Params: epochs=%s expected_cells=%s droplets=%s "
+        "cell_umi_prior=%s empty_umi_prior=%s lr=%s threads=%s cuda=%s",
         cfg.params.epochs,
         cfg.params.expected_cells,
         cfg.params.total_droplets_included,
+        cfg.params.force_cell_umi_prior,
+        cfg.params.force_empty_umi_prior,
         cfg.params.learning_rate,
         cfg.params.cpu_threads,
         cfg.params.cuda,

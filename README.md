@@ -288,6 +288,8 @@ hkoca cellbender h5 \
   --epochs 100 \
   --expected-cells 40000 \
   --total-droplets-included 80000 \
+  --force-cell-umi-prior 4000 \
+  --force-empty-umi-prior 1000 \
   --learning-rate 0.00005 \
   --cpu-threads 24
 

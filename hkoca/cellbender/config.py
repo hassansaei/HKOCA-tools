@@ -18,6 +18,8 @@ class CellBenderParams:
     posterior_batch_size: int = 64
     expected_cells: int | None = None
     total_droplets_included: int = 35000
+    force_cell_umi_prior: float | None = None
+    force_empty_umi_prior: float | None = None
     learning_rate: float = 0.00005
     cpu_threads: int = 24
 
@@ -64,6 +66,12 @@ def _optional_int(raw: str | None) -> int | None:
     return int(str(raw).strip())
 
 
+def _optional_float(raw: str | None) -> float | None:
+    if raw is None or str(raw).strip() == "":
+        return None
+    return float(str(raw).strip())
+
+
 def load_config(config_path: str) -> configparser.ConfigParser:
     cfg = configparser.ConfigParser()
     cfg.optionxform = str
@@ -81,6 +89,8 @@ def resolve_config(
     epochs: int | None = None,
     expected_cells: int | None = None,
     total_droplets_included: int | None = None,
+    force_cell_umi_prior: float | None = None,
+    force_empty_umi_prior: float | None = None,
     learning_rate: float | None = None,
     cpu_threads: int | None = None,
     cuda: bool | None = None,
@@ -120,6 +130,16 @@ def resolve_config(
             total_droplets_included
             if total_droplets_included is not None
             else get("cellbender", "total_droplets_included", "35000") or 35000
+        ),
+        force_cell_umi_prior=(
+            force_cell_umi_prior
+            if force_cell_umi_prior is not None
+            else _optional_float(get("cellbender", "force_cell_umi_prior", ""))
+        ),
+        force_empty_umi_prior=(
+            force_empty_umi_prior
+            if force_empty_umi_prior is not None
+            else _optional_float(get("cellbender", "force_empty_umi_prior", ""))
         ),
         learning_rate=float(
             learning_rate

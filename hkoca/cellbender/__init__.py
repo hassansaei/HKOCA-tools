@@ -96,6 +96,18 @@ def _add_shared_args(p: argparse.ArgumentParser) -> None:
         help="Total droplets included (default from config: 35000)",
     )
     p.add_argument(
+        "--force-cell-umi-prior",
+        type=float,
+        default=None,
+        help="Force prior on UMI counts for cells (optional)",
+    )
+    p.add_argument(
+        "--force-empty-umi-prior",
+        type=float,
+        default=None,
+        help="Force prior on UMI counts for empty droplets (optional)",
+    )
+    p.add_argument(
         "--learning-rate",
         type=float,
         default=None,
@@ -180,6 +192,8 @@ def _run_mode(mode: InputMode, argv: Sequence[str] | None) -> int:
         epochs=args.epochs,
         expected_cells=args.expected_cells,
         total_droplets_included=args.total_droplets_included,
+        force_cell_umi_prior=args.force_cell_umi_prior,
+        force_empty_umi_prior=args.force_empty_umi_prior,
         learning_rate=args.learning_rate,
         cpu_threads=args.cpu_threads,
         cuda=cuda,
