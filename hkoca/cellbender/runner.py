@@ -121,6 +121,8 @@ def build_command(exe: str, job: SampleJob, cfg: CellBenderConfig) -> list[str]:
         "--cpu-threads",
         str(p.cpu_threads),
     ]
+    if p.expected_cells is not None:
+        cmd.extend(["--expected-cells", str(p.expected_cells)])
     if p.cuda:
         cmd.append("--cuda")
     return cmd
@@ -166,8 +168,9 @@ def run_jobs(
     logger.info("Config: %s", cfg.config_path)
     logger.info("Mode: %s | samples: %d", mode, len(jobs))
     logger.info(
-        "Params: epochs=%s droplets=%s lr=%s threads=%s cuda=%s",
+        "Params: epochs=%s expected_cells=%s droplets=%s lr=%s threads=%s cuda=%s",
         cfg.params.epochs,
+        cfg.params.expected_cells,
         cfg.params.total_droplets_included,
         cfg.params.learning_rate,
         cfg.params.cpu_threads,

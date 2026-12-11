@@ -16,6 +16,7 @@ class CellBenderParams:
     cuda: bool = True
     epochs: int = 100
     posterior_batch_size: int = 64
+    expected_cells: int | None = None
     total_droplets_included: int = 35000
     learning_rate: float = 0.00005
     cpu_threads: int = 24
@@ -57,6 +58,12 @@ def _parse_samples(raw: str) -> tuple[str, ...]:
     return tuple(s.strip() for s in raw.split(",") if s.strip())
 
 
+def _optional_int(raw: str | None) -> int | None:
+    if raw is None or str(raw).strip() == "":
+        return None
+    return int(str(raw).strip())
+
+
 def load_config(config_path: str) -> configparser.ConfigParser:
     cfg = configparser.ConfigParser()
     cfg.optionxform = str
@@ -72,6 +79,7 @@ def resolve_config(
     samples_dir: str | None = None,
     samples: Sequence[str] | None = None,
     epochs: int | None = None,
+    expected_cells: int | None = None,
     total_droplets_included: int | None = None,
     learning_rate: float | None = None,
     cpu_threads: int | None = None,
@@ -103,6 +111,11 @@ def resolve_config(
         cuda=_as_bool(get("cellbender", "cuda", "true"), True) if cuda is None else cuda,
         epochs=int(epochs if epochs is not None else get("cellbender", "epochs", "100") or 100),
         posterior_batch_size=int(get("cellbender", "posterior_batch_size", "64") or 64),
+        expected_cells=(
+            expected_cells
+            if expected_cells is not None
+            else _optional_int(get("cellbender", "expected_cells", ""))
+        ),
         total_droplets_included=int(
             total_droplets_included
             if total_droplets_included is not None

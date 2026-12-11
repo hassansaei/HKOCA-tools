@@ -84,6 +84,12 @@ def _add_shared_args(p: argparse.ArgumentParser) -> None:
         help="Training epochs (default from config: 100)",
     )
     p.add_argument(
+        "--expected-cells",
+        type=int,
+        default=None,
+        help="Expected cell/nucleus count passed to CellBender (optional)",
+    )
+    p.add_argument(
         "--total-droplets-included",
         type=int,
         default=None,
@@ -172,6 +178,7 @@ def _run_mode(mode: InputMode, argv: Sequence[str] | None) -> int:
         samples_dir=args.samples_dir,
         samples=_samples_from_args(args),
         epochs=args.epochs,
+        expected_cells=args.expected_cells,
         total_droplets_included=args.total_droplets_included,
         learning_rate=args.learning_rate,
         cpu_threads=args.cpu_threads,

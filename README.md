@@ -286,7 +286,8 @@ hkoca cellbender h5 \
   --samples-dir /data/samples \
   --samples sampleA,sampleB \
   --epochs 100 \
-  --total-droplets-included 35000 \
+  --expected-cells 40000 \
+  --total-droplets-included 80000 \
   --learning-rate 0.00005 \
   --cpu-threads 24
 
