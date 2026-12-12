@@ -6,8 +6,8 @@ channels:
 dependencies:
   - python=3.11
   - r-base>=4.2
-  - r-seurat>=4.3
-  - r-seuratobject
+  - r-seurat>=5.0
+  - r-seuratobject>=5.0
   - r-matrix
   - r-ggplot2
   - r-patchwork
@@ -27,3 +27,14 @@ dependencies:
   - bioconductor-dittoseq
   - bioconductor-singlecellexperiment
   - r-reticulate
+  # scPred / DevKidCC dependencies (packages installed from GitHub in Dockerfile.base)
+  - r-caret
+  - r-kernlab
+  - r-proc
+  - r-mlmetrics
+  - r-ggbeeswarm
+  - r-pbapply
+  - r-purrr
+  - r-tibble
+  - r-forcats
+  - r-magrittr

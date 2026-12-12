@@ -413,7 +413,7 @@ def _umap_figure_style(color_key: str) -> tuple[tuple[float, float], float, bool
     if _is_leiden_obs_key(color_key):
         # Slightly narrower panel; cluster numbers instead of a legend.
         return (6, 6), 0.65, False
-    if str(color_key).startswith("Level_"):
+    if str(color_key).startswith(("Level_", "DKCC")):
         # Extra width for the cell-type legend.
         return (10, 6), 0.55, True
     return (8, 6), 0.65, False
@@ -460,7 +460,7 @@ def _save_umap_png(adata, color_key: str, out_path: Path, *, title: str, dpi: in
     if _is_leiden_obs_key(color_key):
         _annotate_cluster_numbers(ax, umap, labels, cats)
 
-    if show_legend and palette is not None and cats:
+    if show_legend and cats:
         handles = [
             Line2D(
                 [0],
@@ -510,8 +510,15 @@ def annotate_dataset(
     dpi: int = 150,
     skip_existing: bool = True,
     force: bool = False,
+    tissue: str | None = None,
+    devkidcc: bool = False,
+    devkidcc_threshold: float = 0.7,
 ) -> Path:
-    """Cluster at each resolution, run Snapseed, write annotated (+ optional clustered) h5ad."""
+    """Cluster at each resolution, run Snapseed, write annotated (+ optional clustered) h5ad.
+
+    With ``devkidcc=True`` (kidney), DevKidCC per-cell labels are added to ``obs``
+    as ``DKCC``, ``DKCC_LineageID`` and related columns.
+    """
     _suppress_annotation_warnings()
 
     import anndata as ad
@@ -584,6 +591,13 @@ def annotate_dataset(
     logger.info("Loaded %s cells x %s genes", f"{adata.n_obs:,}", f"{adata.n_vars:,}")
 
     adata = _recover_unscaled_expression(adata)
+    if tissue:
+        adata.uns["annotation_tissue"] = str(tissue)
+    dkcc_labels = None
+    if devkidcc:
+        from hkoca.annotation.devkidcc import add_devkidcc_labels
+
+        dkcc_labels = add_devkidcc_labels(adata, threshold=devkidcc_threshold, work_dir=out_dir)
     _normalize_if_needed(adata, target_sum=normalize_target_sum)
     _prepare_embedding(
         adata,
@@ -674,6 +688,22 @@ def annotate_dataset(
         if src in adata.obs.columns:
             adata.obs[dst] = adata.obs[src].astype("category")
 
+    if dkcc_labels is not None:
+        from hkoca.annotation.devkidcc import PLOT_COLUMNS
+
+        dkcc_csv = out_dir / f"{path.stem}_devkidcc.csv"
+        dkcc_labels.rename_axis("cell").to_csv(dkcc_csv)
+        logger.info("Saved DevKidCC labels: %s", dkcc_csv)
+        if save_plots:
+            for col in (c for c in PLOT_COLUMNS if c in adata.obs.columns):
+                _save_umap_png(
+                    adata,
+                    col,
+                    figures_dir_p / f"{path.stem}_umap_{col}.png",
+                    title=f"DevKidCC {col.removeprefix('DKCC_')}",
+                    dpi=dpi,
+                )
+
     clustered_dir_p.mkdir(parents=True, exist_ok=True)
     clustered_path = clustered_dir_p / f"{path.stem}_clustered.h5ad"
     adata.write_h5ad(clustered_path)
@@ -708,6 +738,8 @@ def run_annotation_batch(
     figures_dir: Path | str | None = None,
     parameters: dict[str, Any] | None = None,
     force: bool = False,
+    tissue: str | None = None,
+    manual_annotations: dict[str, dict[str, Any]] | None = None,
 ) -> list[Path]:
     params = dict(parameters or {})
     marker_dict = load_marker_hierarchy(markers_path)
@@ -732,6 +764,10 @@ def run_annotation_batch(
             dpi=int(params.get("dpi", 150)),
             skip_existing=bool(params.get("skip_existing", True)),
             force=force,
+            manual_annotations=manual_annotations,
+            tissue=tissue,
+            devkidcc=bool(params.get("devkidcc")),
+            devkidcc_threshold=float(params.get("devkidcc_threshold", 0.7)),
         )
         outputs.append(out)
     return outputs

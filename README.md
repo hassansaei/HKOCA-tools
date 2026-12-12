@@ -82,13 +82,15 @@ hkoca cellbender h5 --help
 hkoca pipeline \
   --csv sample_info.csv \
   --gtf genes.gtf \
-  --output /data/out
+  --output /data/out \
+  --tissue kidney
 
 # Skip CellBender when inputs are already filtered or you use raw counts directly
 hkoca pipeline \
   --csv sample_info.csv \
   --gtf genes.gtf \
   --output /data/out \
+  --tissue kidney \
   --skip-cellbender
 
 # Resume is the default everywhere (CellBender, harmonize, QC).
@@ -97,6 +99,7 @@ hkoca pipeline \
   --csv sample_info.csv \
   --gtf genes.gtf \
   --output /data/out \
+  --tissue kidney \
   --force
 
 # Run only through QC
@@ -111,6 +114,7 @@ hkoca pipeline \
   --csv sample_info.csv \
   --gtf genes.gtf \
   --output /data/out \
+  --tissue kidney \
   --run-projection \
   --atlas reference/Master_Atlas_scPoli_Integrated_Reannotated_fullgenes.h5ad \
   --model-dir reference/scPoli_Reference_Model
@@ -153,11 +157,20 @@ node and a pre-built `hkoca_projection` conda env (PyTorch + scArches from
 `hkoca_harmonize`; the pipeline passes it to projection via `HKOCA_ROOT`.
 You can still run `hkoca projection map` on its own from the harmonize env.
 
-### Annotation (Snapseed)
+### Annotation (Snapseed, DevKidCC)
 
 Uses the same Python stack as harmonize (`hkoca_harmonize`), with
 [hassansaei/snapseed](https://github.com/hassansaei/snapseed) installed from GitHub
-(not PyPI).
+(not PyPI). A tissue name is required (`--tissue`, or `tissue` in the annotation
+config / `[annotation] tissue` in `pipeline.config`); it is the only setting that
+changes between tissues, and it affects only this stage.
+
+- `kidney`: Snapseed with the packaged `snapseed_markers_v5.yaml`, plus
+  [DevKidCC](https://github.com/KidneyRegeneration/DevKidCC) per-cell classification.
+  DevKidCC runs in the `hkoca_integration` R env (override with `HKOCA_DEVKIDCC_ENV`)
+  and adds `DKCC`, `DKCC_LineageID`, and `DKCC_LineageID_max` to `obs`. Use
+  `--no-devkidcc` to skip it.
+- Any other tissue: Snapseed only, with a marker YAML passed via `--markers`.
 
 ```bash
 conda activate hkoca_harmonize
@@ -168,16 +181,21 @@ hkoca annotation markers export ./snapseed_markers.yaml
 
 # QC-filtered or post-integration h5ad; default Leiden resolutions 0.4, 0.6, 1.0
 hkoca annotation run \
+  --tissue kidney \
   --input sample_filtered.h5ad \
-  --output-dir results/annotation \
-  --markers ./snapseed_markers.yaml
+  --output-dir results/annotation
+
+# Non-kidney tissue
+hkoca annotation run --tissue lung --input cells.h5ad \
+  --output-dir results/annotation --markers ./lung_markers.yaml
 ```
 
 Outputs under `--output-dir`: `annotated_obj/*_annotated.h5ad`, `clustered_obj/*_clustered.h5ad`,
 optional `plots/`. UMAP PNGs are written by default (flat under `plots/`, no
 per-sample subfolder) for Leiden and Level 1-3 per resolution; pass `--no-save-plots`
 to skip. Each annotated object stores labels for all three resolutions
-(`leiden_res_0.4` / `Level_*_res0.4`, etc.).
+(`leiden_res_0.4` / `Level_*_res0.4`, etc.). For kidney, per-cell DevKidCC labels are
+also written to `annotated_obj/*_devkidcc.csv`, along with DevKidCC UMAP plots.
 
 ### Integration (Seurat prep)
 
@@ -192,6 +210,9 @@ pip install -e .
 # Optional GitHub-only R packages (also installed in the Docker image):
 # Rscript -e "remotes::install_github('mojaveazure/seurat-disk', upgrade='never')"
 # Rscript -e "remotes::install_github('samuel-marsh/scCustomize', upgrade='never')"
+# DevKidCC (kidney annotation):
+# Rscript -e "remotes::install_github('powellgenomicslab/scPred', upgrade='never')"
+# Rscript -e "remotes::install_github('KidneyRegeneration/DevKidCC', ref='main', upgrade='never')"
 
 hkoca integration prep \
   --input-rds results/qc_filter/qc_filtered_rds/sample_harmonized_singlets_filtered.rds \

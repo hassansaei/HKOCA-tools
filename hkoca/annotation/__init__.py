@@ -1,13 +1,16 @@
-"""Cell-type annotation with Snapseed (hierarchical marker YAML).
+"""Tissue-aware cell-type annotation with Snapseed and DevKidCC.
 
 Works on QC-filtered or post-integration ``.h5ad`` objects. By default runs
-Leiden at resolutions 0.4, 0.6, and 1.0, then Snapseed on each.
+Leiden at resolutions 0.4, 0.6, and 1.0, then Snapseed on each. The tissue
+name selects the annotation methods: ``kidney`` uses the packaged Snapseed
+markers plus DevKidCC per-cell classification; other tissues run Snapseed
+with a user-supplied marker YAML.
 
 Marker YAML is updatable::
 
     hkoca annotation markers export ./my_markers.yaml
     # edit my_markers.yaml
-    hkoca annotation run --input cells.h5ad --output-dir out --markers ./my_markers.yaml
+    hkoca annotation run --tissue lung --input cells.h5ad --output-dir out --markers ./my_markers.yaml
 """
 
 from __future__ import annotations
@@ -20,11 +23,13 @@ from pathlib import Path
 
 from hkoca.annotation.config import (
     DEFAULT_RESOLUTIONS,
+    TISSUE_PROFILES,
     export_markers,
     load_annotation_config,
     load_marker_hierarchy,
     packaged_config_path,
     packaged_markers_path,
+    resolve_tissue,
 )
 
 logger = logging.getLogger("hkoca.annotation")
@@ -32,9 +37,9 @@ logger = logging.getLogger("hkoca.annotation")
 
 def status_message() -> str:
     return (
-        "Snapseed annotation helper.\n"
+        "Snapseed / DevKidCC annotation helper.\n"
         "  hkoca annotation markers export markers.yaml\n"
-        "  hkoca annotation run --input qc_filtered.h5ad --output-dir annotation_results"
+        "  hkoca annotation run --tissue kidney --input qc_filtered.h5ad --output-dir annotation_results"
     )
 
 
@@ -65,19 +70,21 @@ def _parse_resolutions(raw: str | None) -> list[float] | None:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="hkoca annotation",
-        description="Snapseed hierarchical cell-type annotation",
+        description="Tissue-aware cell-type annotation (Snapseed; DevKidCC for kidney)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "examples:\n"
             "  hkoca annotation markers export ./snapseed_markers.yaml\n"
-            "  hkoca annotation run --input sample_filtered.h5ad --output-dir out \\\n"
-            "      --markers ./snapseed_markers.yaml --resolutions 0.4,0.6,1.0\n"
-            "  hkoca annotation run --input-dir qc_filtered_h5ad/ --output-dir out\n"
+            "  hkoca annotation run --tissue kidney --input sample_filtered.h5ad --output-dir out\n"
+            "  hkoca annotation run --tissue kidney --input-dir qc_filtered_h5ad/ --output-dir out \\\n"
+            "      --no-devkidcc --resolutions 0.4,0.6,1.0\n"
+            "  hkoca annotation run --tissue lung --input cells.h5ad --output-dir out \\\n"
+            "      --markers ./lung_markers.yaml\n"
         ),
     )
     sub = parser.add_subparsers(dest="cmd")
 
-    p_run = sub.add_parser("run", help="Cluster + Snapseed-annotate h5ad input(s)")
+    p_run = sub.add_parser("run", help="Cluster + annotate h5ad input(s)")
     src = p_run.add_mutually_exclusive_group(required=False)
     src.add_argument("--input", "-i", help="Single .h5ad file or glob")
     src.add_argument("--input-dir", help="Directory of .h5ad files")
@@ -88,10 +95,38 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Output root (annotated_obj/, clustered_obj/, plots/)",
     )
     p_run.add_argument(
+        "--tissue",
+        "-t",
+        default=None,
+        help=(
+            "Tissue of origin (required unless set in config). Packaged: "
+            f"{', '.join(sorted(TISSUE_PROFILES))}; other tissues need --markers"
+        ),
+    )
+    p_run.add_argument(
         "--markers",
         "-m",
         default=None,
-        help="Marker hierarchy YAML (default: packaged snapseed_markers_v5.yaml)",
+        help="Snapseed marker hierarchy YAML (default for kidney: packaged snapseed_markers_v5.yaml)",
+    )
+    p_run.add_argument(
+        "--devkidcc",
+        dest="devkidcc",
+        action="store_true",
+        default=None,
+        help="Run DevKidCC per-cell classification (default: on for kidney)",
+    )
+    p_run.add_argument(
+        "--no-devkidcc",
+        dest="devkidcc",
+        action="store_false",
+        help="Skip DevKidCC for kidney",
+    )
+    p_run.add_argument(
+        "--devkidcc-threshold",
+        type=float,
+        default=None,
+        help="DevKidCC minimum prediction score for lineage assignment (default: 0.7)",
     )
     p_run.add_argument(
         "--config",
@@ -200,12 +235,24 @@ def _cmd_markers(args: argparse.Namespace) -> int:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    from hkoca.annotation.runner import annotate_dataset, discover_h5ad_inputs, run_annotation_batch
+    from hkoca.annotation.runner import discover_h5ad_inputs, run_annotation_batch
 
     cfg = load_annotation_config(args.config, working_dir=args.working_dir)
     params = dict(cfg["parameters"])
 
-    markers = Path(args.markers).expanduser().resolve() if args.markers else cfg["markers"]
+    try:
+        tissue, markers, run_dkcc = resolve_tissue(
+            args.tissue or cfg["tissue"],
+            markers=Path(args.markers).expanduser().resolve() if args.markers else cfg["markers"],
+            devkidcc=args.devkidcc if args.devkidcc is not None else params.get("devkidcc"),
+        )
+    except ValueError as exc:
+        logger.error("%s", exc)
+        return 2
+    params["devkidcc"] = run_dkcc
+    if args.devkidcc_threshold is not None:
+        params["devkidcc_threshold"] = args.devkidcc_threshold
+
     output_root = (
         Path(args.output_dir).expanduser().resolve()
         if args.output_dir
@@ -241,49 +288,25 @@ def _cmd_run(args: argparse.Namespace) -> int:
         with open(args.manual_overrides, encoding="utf-8") as fh:
             manual = json.load(fh)
 
+    logger.info("Tissue      : %s", tissue)
+    logger.info("Methods     : %s", "snapseed, devkidcc" if run_dkcc else "snapseed")
     logger.info("Marker file : %s", markers)
     logger.info("Input files : %d", len(inputs))
     logger.info("Output dir  : %s", output_root)
     logger.info("Resolutions : %s", params["resolutions"])
 
-    if manual:
-        outputs = []
-        hierarchy = load_marker_hierarchy(markers)
-        for inp in inputs:
-            outputs.append(
-                annotate_dataset(
-                    inp,
-                    marker_dict=hierarchy,
-                    markers_path=markers,
-                    resolutions=params["resolutions"],
-                    output_dir=annotated_dir,
-                    clustered_dir=clustered_dir,
-                    figures_dir=plots_dir,
-                    manual_annotations=manual,
-                    seed=int(params["seed"]),
-                    hvg_n_top_genes=int(params["hvg_n_top_genes"]),
-                    pca_n_comps=int(params["pca_n_comps"]),
-                    neighbors_n_neighbors=int(params["neighbors_n_neighbors"]),
-                    neighbors_n_pcs=int(params["neighbors_n_pcs"]),
-                    scale_max_value=float(params["scale_max_value"]),
-                    normalize_target_sum=float(params["normalize_target_sum"]),
-                    save_plots=bool(params["save_plots"]),
-                    dpi=int(params["dpi"]),
-                    skip_existing=bool(params["skip_existing"]),
-                    force=bool(args.force),
-                )
-            )
-    else:
-        outputs = run_annotation_batch(
-            inputs,
-            markers_path=markers,
-            resolutions=params["resolutions"],
-            annotated_dir=annotated_dir,
-            clustered_dir=clustered_dir,
-            figures_dir=plots_dir,
-            parameters=params,
-            force=bool(args.force),
-        )
+    outputs = run_annotation_batch(
+        inputs,
+        markers_path=markers,
+        resolutions=params["resolutions"],
+        annotated_dir=annotated_dir,
+        clustered_dir=clustered_dir,
+        figures_dir=plots_dir,
+        parameters=params,
+        force=bool(args.force),
+        tissue=tissue,
+        manual_annotations=manual,
+    )
 
     logger.info("Finished annotation for %d file(s).", len(outputs))
     return 0

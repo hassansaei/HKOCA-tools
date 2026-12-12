@@ -1,11 +1,16 @@
-# Default Snapseed annotation config for hkoca annotation.
+# Default annotation config for hkoca annotation.
 # Packaged defaults live under hkoca/config/ (markers + celltype_colors.yaml).
 # Paths may be absolute or relative to --working-dir / the config file directory.
+
+# Tissue of origin (required; CLI --tissue overrides). kidney runs Snapseed with
+# the packaged markers plus DevKidCC. Other tissues run Snapseed and need
+# paths.markers.
+tissue: null
 
 paths:
   # Input: one h5ad, a directory of h5ad files, or a glob (CLI --input overrides).
   input: null
-  # Marker hierarchy YAML (default: hkoca/config/snapseed_markers_v5.yaml).
+  # Snapseed marker hierarchy YAML (kidney default: hkoca/config/snapseed_markers_v5.yaml).
   markers: null
   # Root output directory.
   output_dir: annotation_results
@@ -29,3 +34,7 @@ parameters:
   dpi: 150
   # Skip samples that already have matching annotated outputs.
   skip_existing: true
+  # DevKidCC per-cell classification (null: on for kidney, off otherwise).
+  devkidcc: null
+  # DevKidCC minimum prediction score for lineage assignment.
+  devkidcc_threshold: 0.7

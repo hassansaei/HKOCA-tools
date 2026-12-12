@@ -25,6 +25,13 @@ DEFAULT_PARAMS: dict[str, Any] = {
     "save_plots": True,
     "dpi": 150,
     "skip_existing": True,
+    "devkidcc": None,
+    "devkidcc_threshold": 0.7,
+}
+
+# Tissues with packaged defaults. Other tissues run Snapseed with a user marker YAML.
+TISSUE_PROFILES: dict[str, dict[str, Any]] = {
+    "kidney": {"markers": packaged_markers_path, "devkidcc": True},
 }
 
 
@@ -73,6 +80,37 @@ def _as_float_list(value: Any) -> list[float]:
     return [float(v) for v in value]
 
 
+def resolve_tissue(
+    tissue: str | None,
+    *,
+    markers: Path | str | None = None,
+    devkidcc: bool | None = None,
+) -> tuple[str, Path, bool]:
+    """Return (tissue, Snapseed marker YAML, run DevKidCC) for a tissue name.
+
+    ``markers`` overrides the tissue default; ``devkidcc=None`` uses the tissue default.
+    """
+    name = str(tissue or "").strip().lower()
+    known = ", ".join(sorted(TISSUE_PROFILES))
+    if not name:
+        raise ValueError(
+            f"Tissue name is required for annotation (--tissue or 'tissue' in config). "
+            f"Packaged profiles: {known}; other tissues need a Snapseed marker YAML (--markers)."
+        )
+    profile = TISSUE_PROFILES.get(name)
+    if profile is None:
+        if not markers:
+            raise ValueError(
+                f"No packaged Snapseed markers for tissue '{name}' (packaged: {known}). "
+                "Provide a marker YAML with --markers."
+            )
+        if devkidcc:
+            raise ValueError(f"DevKidCC classifies kidney cells only; disable it for tissue '{name}'.")
+        return name, Path(markers), False
+    marker_path = Path(markers) if markers else profile["markers"]()
+    return name, marker_path, bool(profile["devkidcc"] if devkidcc is None else devkidcc)
+
+
 def resolve_path(value: Any, base: Path) -> Path | None:
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
@@ -107,8 +145,11 @@ def load_annotation_config(
     params["resolutions"] = _as_float_list(params.get("resolutions"))
     params["save_plots"] = _as_bool(params.get("save_plots"), True)
     params["skip_existing"] = _as_bool(params.get("skip_existing"), True)
+    if params.get("devkidcc") is not None:
+        params["devkidcc"] = _as_bool(params["devkidcc"])
+    params["devkidcc_threshold"] = float(params.get("devkidcc_threshold") or 0.7)
 
-    markers = resolve_path(paths_raw.get("markers"), base) or packaged_markers_path()
+    tissue = str(raw.get("tissue") or "").strip() or None
     output_dir = resolve_path(paths_raw.get("output_dir"), base) or (base / "annotation_results")
     annotated_subdir = str(paths_raw.get("annotated_subdir") or "annotated_obj")
     clustered_subdir = str(paths_raw.get("clustered_subdir") or "clustered_obj")
@@ -118,7 +159,8 @@ def load_annotation_config(
         "config_path": cfg_path,
         "base_dir": base,
         "input": resolve_path(paths_raw.get("input"), base),
-        "markers": markers,
+        "tissue": tissue,
+        "markers": resolve_path(paths_raw.get("markers"), base),
         "output_dir": output_dir,
         "annotated_dir": output_dir / annotated_subdir,
         "clustered_dir": output_dir / clustered_subdir,

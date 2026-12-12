@@ -186,9 +186,9 @@ def run_annotation_stage(
     resume: bool = True,
     force: bool = False,
 ) -> int:
-    from hkoca.annotation.config import DEFAULT_RESOLUTIONS, load_annotation_config
+    from hkoca.annotation.config import DEFAULT_RESOLUTIONS
     from hkoca.annotation.runner import run_annotation_batch
-    from hkoca.config import snapseed_markers_path
+    from hkoca.pipeline.config import annotation_settings
 
     ann_root = annotation_output_dir(cfg)
     qc_out = qc_output_dir(cfg)
@@ -213,6 +213,13 @@ def run_annotation_stage(
             return 1
         inputs.append(filtered_h5ad)
 
+    tissue, markers, params = annotation_settings(cfg)
+    logger.info(
+        "Annotation tissue: %s (methods: %s; markers: %s)",
+        tissue,
+        "snapseed, devkidcc" if params["devkidcc"] else "snapseed",
+        markers,
+    )
     logger.info("Annotation inputs (%d):", len(inputs))
     for path in inputs:
         logger.info("  %s -> %s", path, expected_annotated_h5ad(ann_root, path))
@@ -221,14 +228,11 @@ def run_annotation_stage(
         logger.info("[dry-run] would annotate %d h5ad file(s) under %s", len(inputs), ann_root)
         return 0
 
-    ann_cfg = load_annotation_config(cfg.annotation_config or None, working_dir=cfg.working_dir)
-    params = dict(ann_cfg["parameters"])
     if not params.get("resolutions"):
         params["resolutions"] = list(DEFAULT_RESOLUTIONS)
     if force:
         params["skip_existing"] = False
 
-    markers = cfg.annotation_markers or str(snapseed_markers_path())
     annotated_dir = os.path.join(ann_root, "annotated_obj")
     clustered_dir = os.path.join(ann_root, "clustered_obj")
     plots_dir = os.path.join(ann_root, "plots")
@@ -243,6 +247,7 @@ def run_annotation_stage(
         figures_dir=plots_dir,
         parameters=params,
         force=force,
+        tissue=tissue,
     )
     ok, reason = annotation_complete(cfg, df)
     if not ok:

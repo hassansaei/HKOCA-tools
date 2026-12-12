@@ -37,6 +37,8 @@ RUN mamba env create -f /tmp/conda/environment_harmonize.yaml && \
     mamba env create -f /tmp/conda/environment_projection.yaml && \
     conda run -n hkoca_integration Rscript -e "if (!requireNamespace('SeuratDisk', quietly=TRUE)) remotes::install_github('mojaveazure/seurat-disk', upgrade='never')" && \
     conda run -n hkoca_integration Rscript -e "if (!requireNamespace('scCustomize', quietly=TRUE)) remotes::install_github('samuel-marsh/scCustomize', upgrade='never')" && \
+    conda run -n hkoca_integration Rscript -e "if (!requireNamespace('scPred', quietly=TRUE)) remotes::install_github('powellgenomicslab/scPred', upgrade='never')" && \
+    conda run -n hkoca_integration Rscript -e "if (!requireNamespace('DevKidCC', quietly=TRUE)) remotes::install_github('KidneyRegeneration/DevKidCC', ref='main', upgrade='never'); library(DevKidCC)" && \
     conda clean -afy && \
     find /opt/conda/envs -type d -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null || true && \
     find /opt/conda/envs -type f \( -name '*.pyc' -o -name '*.pyo' -o -name '*.a' \) -delete 2>/dev/null || true && \

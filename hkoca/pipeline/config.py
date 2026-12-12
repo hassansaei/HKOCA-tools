@@ -44,6 +44,8 @@ class PipelineConfig:
     annotation_output_subdir: str
     annotation_config: str
     annotation_markers: str
+    annotation_tissue: str
+    annotation_devkidcc: str
     integration_output_subdir: str
     integration_config: str
     integration_methods: str
@@ -123,6 +125,7 @@ def resolve_config(
     qc_output: str | None = None,
     qc_output_subdir: str | None = None,
     qc_run: str | None = None,
+    tissue: str | None = None,
 ) -> PipelineConfig:
     cfg = load_config_file(config_path)
 
@@ -187,6 +190,8 @@ def resolve_config(
         annotation_output_subdir=_get(cfg, "annotation", "output_subdir", "annotation"),
         annotation_config=path_val(None, "annotation", "config"),
         annotation_markers=path_val(None, "annotation", "markers"),
+        annotation_tissue=path_val(tissue, "annotation", "tissue"),
+        annotation_devkidcc=_get(cfg, "annotation", "devkidcc"),
         integration_output_subdir=_get(cfg, "integration", "output_subdir", "integration"),
         integration_config=path_val(None, "integration", "config"),
         integration_methods=_get(cfg, "integration", "methods", "harmony,rpca,cca") or "harmony,rpca,cca",
@@ -197,6 +202,27 @@ def resolve_config(
         projection_config=path_val(None, "projection", "config"),
         config_path=config_path,
     )
+
+
+def annotation_settings(cfg: PipelineConfig) -> tuple[str, Path, dict[str, Any]]:
+    """Resolve (tissue, Snapseed markers, annotation parameters) for the annotation stage.
+
+    Precedence: pipeline CLI / [annotation] keys, then the annotation config file.
+    Raises ValueError when the tissue is missing or has no marker set.
+    """
+    from hkoca.annotation.config import load_annotation_config, resolve_tissue
+
+    ann_cfg = load_annotation_config(cfg.annotation_config or None, working_dir=cfg.working_dir)
+    params = dict(ann_cfg["parameters"])
+    devkidcc = (
+        _as_bool(cfg.annotation_devkidcc) if cfg.annotation_devkidcc else params.get("devkidcc")
+    )
+    tissue, markers, params["devkidcc"] = resolve_tissue(
+        cfg.annotation_tissue or ann_cfg["tissue"],
+        markers=cfg.annotation_markers or ann_cfg["markers"],
+        devkidcc=devkidcc,
+    )
+    return tissue, markers, params
 
 
 def validate_config(cfg: PipelineConfig) -> None:
@@ -214,6 +240,8 @@ def validate_config(cfg: PipelineConfig) -> None:
     if not os.path.isfile(cfg.gtf_file):
         raise FileNotFoundError(f"GTF file not found: {cfg.gtf_file}")
     planned = stages_in_range(cfg.from_stage, cfg.to_stage)
+    if "annotation" in planned:
+        annotation_settings(cfg)
     if "projection" in planned:
         if not cfg.projection_atlas_h5ad:
             raise ValueError(

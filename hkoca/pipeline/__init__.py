@@ -21,6 +21,7 @@ Stage I/O (per study):
   qc_filter   -> qc_filter/qc_filtered_rds/{study}*_filtered.rds
                  qc_filter/h5ad_converted/{study}*_filtered.h5ad
   annotation  -> annotation/annotated_obj/{stem}_annotated.h5ad
+                 annotation/annotated_obj/{stem}_devkidcc.csv (kidney)
                  annotation/clustered_obj/{stem}_clustered.h5ad
                  annotation/plots/*.png
   integration -> integration/prep/sct_prepared.rds (single-study layout)
@@ -100,8 +101,12 @@ def _build_parser() -> argparse.ArgumentParser:
             "  cellbender -> qc_filter -> annotation -> integration\n"
             "  add projection with --run-projection --atlas ATLAS.h5ad --model-dir MODEL_DIR\n"
             "\n"
+            "tissue:\n"
+            "  Only the annotation stage depends on tissue. kidney runs Snapseed with\n"
+            "  packaged markers plus DevKidCC; other tissues need [annotation] markers.\n"
+            "\n"
             "example:\n"
-            "  hkoca pipeline --csv sample_info.csv --gtf genes.gtf --output /data/out\n"
+            "  hkoca pipeline --csv sample_info.csv --gtf genes.gtf --output /data/out --tissue kidney\n"
             "  hkoca pipeline --csv sample_info.csv --gtf genes.gtf --output /data/out \\\n"
             "    --skip-cellbender --to-stage qc_filter\n"
             "  hkoca pipeline --csv sample_info.csv --gtf genes.gtf --output /data/out --force\n"
@@ -136,6 +141,15 @@ def _build_parser() -> argparse.ArgumentParser:
         "--output",
         default=None,
         help="Root output directory for all pipeline stages (required unless in config)",
+    )
+    parser.add_argument(
+        "--tissue",
+        default=None,
+        help=(
+            "Tissue of origin; selects annotation methods (required when annotation "
+            "runs unless [annotation] tissue is set). kidney: Snapseed + DevKidCC; "
+            "other tissues: Snapseed with [annotation] markers"
+        ),
     )
     parser.add_argument(
         "--skip-cellbender",
@@ -262,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
             projection_model_dir=args.model_dir,
             qc_output=args.qc_output,
             transgenes=args.transgenes,
+            tissue=args.tissue,
         )
         validate_config(cfg)
     except (ValueError, FileNotFoundError) as exc:
