@@ -311,13 +311,14 @@ def harmonize_data_path(
     output_suffix: str,
     used_cellbender: bool,
 ) -> str:
-    existing = _resolve_existing_csv_data_path(row, working_dir)
-    if existing:
-        return existing
+    """QC input: CellBender cell-called matrix when CellBender ran, else the CSV data_path."""
     if used_cellbender:
         sample_dir = resolve_sample_dir(row, working_dir)
         sample_id = str(row["sample_id"]).strip()
         return cellbender_filtered_output_path(sample_dir, sample_id, output_suffix)
+    existing = _resolve_existing_csv_data_path(row, working_dir)
+    if existing:
+        return existing
     path = str(row["data_path"]).strip()
     if working_dir and not os.path.isabs(path):
         path = os.path.normpath(os.path.join(working_dir, path))
