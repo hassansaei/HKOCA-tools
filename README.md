@@ -130,7 +130,11 @@ hkoca pipeline \
 ```
 
 The **sample_info CSV** uses the same columns as harmonize metadata, plus optional
-pipeline columns: `sample_dir`, `run_cellbender`, `file_prefix`, `skip`.
+pipeline columns: `sample_dir`, `run_cellbender`, `file_prefix`, `skip`, `qc_filter`.
+`qc_filter` sets the QC cutoffs per study as five methods (lower features, upper
+features, lower counts, upper counts, upper mito), e.g.
+`"manual_300,mad5,manual_500,mad5,manual_5"` (quote it, or separate with `;`).
+Empty means `mad3` for all five.
 Print the packaged template path with `hkoca pipeline --print-template`.
 
 QC reads `{sample_id}_filtered_filtered.h5` when CellBender ran, otherwise the

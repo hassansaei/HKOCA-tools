@@ -64,7 +64,8 @@ def _ensure_to_rds(harmonize_argv: list[str]) -> list[str]:
     return [*harmonize_argv, "--to-rds"]
 
 
-def _resolve_harmonize_output(harmonize_argv: list[str]) -> str:
+def _resolve_harmonize_output(harmonize_argv: list[str]) -> tuple[str, str]:
+    """Return (harmonize output_root, metadata CSV path) as absolute paths."""
     from hkoca.qc_filter.harmonize.cli import parse_args
     from hkoca.qc_filter.harmonize.config import config_path, load_config, resolve_paths
 
@@ -80,7 +81,10 @@ def _resolve_harmonize_output(harmonize_argv: list[str]) -> str:
     working_dir = paths["working_dir"]
     if not os.path.isabs(output_root):
         output_root = os.path.normpath(os.path.join(working_dir, output_root))
-    return output_root
+    metadata_csv = paths["metadata_csv"]
+    if metadata_csv and not os.path.isabs(metadata_csv):
+        metadata_csv = os.path.normpath(os.path.join(working_dir, metadata_csv))
+    return output_root, metadata_csv
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -192,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     harmonize_argv = _ensure_to_rds(harmonize_argv)
 
     try:
-        output_root = _resolve_harmonize_output(harmonize_argv)
+        output_root, metadata_csv = _resolve_harmonize_output(harmonize_argv)
     except SystemExit as exc:
         return int(exc.code or 1)
     except Exception as exc:
@@ -206,7 +210,20 @@ def main(argv: list[str] | None = None) -> int:
     logger.info("QC output_dir: %s", qc_output)
 
     from hkoca.qc_filter.harmonize.cli import main as harmonize_main
-    from hkoca.qc_filter.qc_runner import run_qc
+    from hkoca.qc_filter.qc_runner import run_qc, write_qc_filters_csv
+
+    extra_args: list[str] = []
+    if metadata_csv and os.path.isfile(metadata_csv):
+        try:
+            filters_csv = write_qc_filters_csv(
+                metadata_csv, os.path.join(qc_output, "qc_filters_from_sample_info.csv")
+            )
+        except ValueError as exc:
+            logger.error("%s", exc)
+            return 2
+        if filters_csv:
+            logger.info("QC cutoffs from sample_info qc_filter column: %s", filters_csv)
+            extra_args = ["--filters", filters_csv]
 
     skip_existing = not qc_opts.force_overwrite
     if skip_existing and "--skip-existing" not in harmonize_argv:
@@ -237,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         force_overwrite=qc_opts.force_overwrite,
         remove_intermediate=bool(qc_opts.remove_intermediate),
         dry_run=qc_opts.dry_run,
+        extra_args=extra_args,
     )
 
 

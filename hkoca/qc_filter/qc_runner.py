@@ -9,8 +9,10 @@ runs the subprocess with that env on ``PATH`` / ``CONDA_PREFIX`` — no manual
 
 from __future__ import annotations
 
+import csv
 import logging
 import os
+import re
 import shutil
 import subprocess
 from importlib import resources
@@ -22,6 +24,75 @@ logger = logging.getLogger("hkoca.qc_filter")
 
 # Matches ``name:`` in conda/environment_qc.yaml and docker/Dockerfile.
 DEFAULT_QC_ENV = ENV_QC
+
+# Optional sample_info column: five cutoff methods in QC_FILTER_FIELDS order.
+QC_FILTER_COLUMN = "qc_filter"
+QC_FILTER_FIELDS = (
+    "Lower_Feature_Method",
+    "Upper_Feature_Method",
+    "Lower_Count_Method",
+    "Upper_Count_Method",
+    "Upper_Mito_Method",
+)
+DEFAULT_QC_FILTER = ("mad3",) * len(QC_FILTER_FIELDS)
+_QC_METHOD_RE = re.compile(
+    r"^(mad\d+(\.\d+)?|manual_\d+(\.\d+)?|knee|renyi|lower_tri|upper_tri|none)$"
+)
+
+
+def parse_qc_filter(value: str) -> tuple[str, ...]:
+    """Parse 'manual_300,mad5,manual_500,mad5,manual_5' (',', ';' or '|' separated)."""
+    methods = tuple(p.strip() for p in re.split(r"[,;|]", value) if p.strip())
+    if len(methods) != len(QC_FILTER_FIELDS):
+        raise ValueError(
+            f"qc_filter needs {len(QC_FILTER_FIELDS)} methods "
+            f"({', '.join(QC_FILTER_FIELDS)}), got {len(methods)}: {value!r}"
+        )
+    bad = [m for m in methods if not _QC_METHOD_RE.match(m)]
+    if bad:
+        raise ValueError(
+            f"Invalid qc_filter method(s) {bad} in {value!r}; use madN, manual_X, "
+            "knee, renyi, lower_tri, upper_tri or none"
+        )
+    return methods
+
+
+def write_qc_filters_csv(metadata_csv: str, dest: str) -> str | None:
+    """Build the per-study QC filter table from the sample_info ``qc_filter`` column.
+
+    Studies without a value get mad3 for all cutoffs. Returns None (packaged
+    defaults apply) when the column is absent or empty for every sample.
+    """
+    with open(metadata_csv, newline="", encoding="utf-8-sig") as fh:
+        reader = csv.DictReader(fh)
+        if QC_FILTER_COLUMN not in (reader.fieldnames or []):
+            return None
+        per_study: dict[str, tuple[str, ...] | None] = {}
+        for row in reader:
+            if str(row.get("skip") or "").strip().lower() in {"true", "1", "yes", "y"}:
+                continue
+            study = str(row.get("study") or "").strip()
+            raw = str(row.get(QC_FILTER_COLUMN) or "").strip()
+            methods = parse_qc_filter(raw) if raw else None
+            prev = per_study.get(study)
+            if methods and prev and methods != prev:
+                raise ValueError(
+                    f"Conflicting qc_filter values for study '{study}': "
+                    f"{','.join(prev)} vs {','.join(methods)} (QC runs per study)"
+                )
+            per_study[study] = methods or prev
+
+    if not any(per_study.values()):
+        return None
+    os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
+    with open(dest, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(["Dataset_Name", *QC_FILTER_FIELDS])
+        for study, methods in per_study.items():
+            methods = methods or DEFAULT_QC_FILTER
+            writer.writerow([f"{study}_harmonized", *methods])
+            logger.info("QC filter %s: %s", study, ",".join(methods))
+    return dest
 
 
 def r_script_path() -> Path:

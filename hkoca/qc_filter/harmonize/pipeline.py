@@ -314,6 +314,7 @@ _OPTIONAL_PIPELINE_COLS = {
     "sample_dir",
     "run_cellbender",
     "cellbender_mode",
+    "qc_filter",
 }
 
 # All columns that must never be written to AnnData obs.
