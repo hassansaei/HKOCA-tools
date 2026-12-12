@@ -9,6 +9,7 @@ import sys
 
 from hkoca.qc_filter.harmonize.config import (
     config_path,
+    get_min_cell_probability,
     load_config,
     resolve_paths,
     resolve_transgenes,
@@ -110,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         output_root = os.path.normpath(os.path.join(working_dir, output_root))
 
     transgene_names = resolve_transgenes(args, cfg)
+    min_cell_probability = get_min_cell_probability(cfg)
 
     # Heavy deps loaded only when a real run is requested
     from hkoca.qc_filter.harmonize import pipeline as P
@@ -128,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     logger.info("Output root  : %s", output_root)
     if transgene_names:
         logger.info("Transgenes added to reference: %s", sorted(transgene_names))
+    logger.info("CellBender min cell_probability: %s", min_cell_probability)
 
     if not args.summary_only:
         failed = P.run_pipeline(
@@ -138,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
             to_rds=args.to_rds,
             transgene_names=transgene_names,
             skip_existing=bool(args.skip_existing and not args.force),
+            min_cell_probability=min_cell_probability,
         )
         if failed:
             return 1

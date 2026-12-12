@@ -219,6 +219,40 @@ def read_h5_safe(path: str) -> sc.AnnData:
             logger.exception(f"Cannot read H5 fallback for {path}")
             raise RuntimeError(f"Cannot read H5: {path}\n  err1={e1}\n  err2={e2}")
 
+def cellbender_cell_probability(path: str, n_obs: int) -> np.ndarray | None:
+    """CellBender droplet_latents/cell_probability aligned to matrix rows, or None."""
+    with h5py.File(path, "r") as f:
+        if "droplet_latents/cell_probability" not in f:
+            return None
+        prob = np.asarray(f["droplet_latents/cell_probability"][()], dtype=float)
+        if prob.shape[0] == n_obs:
+            return prob
+        key = "droplet_latents/barcode_indices_for_latents"
+        if key in f:
+            idx = np.asarray(f[key][()], dtype=int)
+            if idx.size == prob.size and idx.max() < n_obs:
+                out = np.zeros(n_obs, dtype=float)
+                out[idx] = prob
+                return out
+    logger.warning(f"cell_probability in {path} does not match matrix barcodes; not filtering.")
+    return None
+
+
+def filter_cell_probability(adata: sc.AnnData, path: str, min_prob: float,
+                            sample_id: str = "") -> sc.AnnData:
+    """Keep barcodes with CellBender cell_probability > min_prob (stored in obs)."""
+    if min_prob <= 0:
+        return adata
+    prob = cellbender_cell_probability(path, adata.n_obs)
+    if prob is None:
+        return adata
+    adata.obs["cell_probability"] = prob
+    keep = prob > min_prob
+    logger.info(f"[{sample_id}] CellBender cell_probability > {min_prob}: "
+                f"kept {int(keep.sum()):,} / {adata.n_obs:,} barcodes")
+    return adata[keep].copy()
+
+
 def read_mtx_safe(folder: str, prefix: str = "") -> sc.AnnData:
     try:
         return sc.read_10x_mtx(folder, var_names="gene_symbols", prefix=prefix)
@@ -306,7 +340,8 @@ def _get_obs_cols(df: pd.DataFrame) -> list:
     return ordered
 
 def load_sample(row: pd.Series, working_dir: str | None = None,
-                obs_cols: list | None = None) -> sc.AnnData:
+                obs_cols: list | None = None,
+                min_cell_probability: float = 0.0) -> sc.AnnData:
     path = str(row["data_path"]).strip()
     if not path:
         raise ValueError("data_path is empty")
@@ -327,6 +362,7 @@ def load_sample(row: pd.Series, working_dir: str | None = None,
         elif ext.endswith(".h5") or ext.endswith(".hdf5"):
             logger.debug(f"[{sample_id}] Reading H5: {os.path.basename(path)}")
             adata = read_h5_safe(path)
+            adata = filter_cell_probability(adata, path, min_cell_probability, sample_id)
         else:
             raise ValueError(f"Unknown file extension: {path}")
     elif os.path.isdir(path):
@@ -600,7 +636,8 @@ def convert_h5ad_to_rds(h5ad_path: str, rds_path: str) -> None:
 def run_pipeline(metadata_csv: str, gtf_file: str, output_root: str,
                  working_dir: str, to_rds: bool,
                  transgene_names: set | None = None,
-                 skip_existing: bool = True) -> list:
+                 skip_existing: bool = True,
+                 min_cell_probability: float = 0.0) -> list:
     allowed_genes = load_allowed_genes(gtf_file)
 
     # Merge user-supplied transgene names into the reference gene set.
@@ -665,7 +702,8 @@ def run_pipeline(metadata_csv: str, gtf_file: str, output_root: str,
         for row in rows:
             sample_id = row.get('sample_id', '?')
             try:
-                adata = load_sample(row, working_dir=working_dir, obs_cols=obs_cols)
+                adata = load_sample(row, working_dir=working_dir, obs_cols=obs_cols,
+                                    min_cell_probability=min_cell_probability)
                 adatas.append(adata)
                 logger.info(f"Loaded sample {sample_id} -> {adata.shape}")
             except Exception as e:

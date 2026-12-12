@@ -91,6 +91,12 @@ def get_summary_options(cfg: configparser.ConfigParser) -> dict:
     return out
 
 
+def get_min_cell_probability(cfg: configparser.ConfigParser, default: float = 0.9) -> float:
+    """CellBender cell_probability cutoff from [cellbender] min_cell_probability."""
+    raw = cfg.get("cellbender", "min_cell_probability", fallback="").strip()
+    return float(raw) if raw else default
+
+
 def resolve_transgenes(args, cfg: configparser.ConfigParser) -> set[str]:
     if getattr(args, "transgenes", None):
         return {t.strip() for t in args.transgenes.split(",") if t.strip()}

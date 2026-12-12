@@ -134,7 +134,8 @@ pipeline columns: `sample_dir`, `run_cellbender`, `file_prefix`, `skip`.
 Print the packaged template path with `hkoca pipeline --print-template`.
 
 QC reads `{sample_id}_filtered_filtered.h5` when CellBender ran, otherwise the
-CSV `data_path`. Annotation requires `--tissue` (or `[annotation] tissue`).
+CSV `data_path`. CellBender barcodes with `cell_probability <= 0.9` are dropped
+before QC and doublet detection (`[cellbender] min_cell_probability` in `harmonize.config`). Annotation requires `--tissue` (or `[annotation] tissue`).
 
 Outputs are written under `--output`:
 
