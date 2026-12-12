@@ -133,9 +133,12 @@ The **sample_info CSV** uses the same columns as harmonize metadata, plus option
 pipeline columns: `sample_dir`, `run_cellbender`, `file_prefix`, `skip`.
 Print the packaged template path with `hkoca pipeline --print-template`.
 
+QC reads `{sample_id}_filtered_filtered.h5` when CellBender ran, otherwise the
+CSV `data_path`. Annotation requires `--tissue` (or `[annotation] tissue`).
+
 Outputs are written under `--output`:
 
-- CellBender: `{sample_dir}/{sample_id}_filtered.h5` (when enabled)
+- CellBender: `{sample_dir}/{sample_id}_filtered.h5` and `_filtered_filtered.h5` (cells only)
 - Harmonize: `{output}/harmonized/` (intermediate `{output}/raw/` and `{output}/rds/`
   are removed when the pipeline finishes)
 - QC: `{output}/qc_filter/` (or `--qc-output`)
@@ -159,18 +162,13 @@ You can still run `hkoca projection map` on its own from the harmonize env.
 
 ### Annotation (Snapseed, DevKidCC)
 
-Uses the same Python stack as harmonize (`hkoca_harmonize`), with
-[hassansaei/snapseed](https://github.com/hassansaei/snapseed) installed from GitHub
-(not PyPI). A tissue name is required (`--tissue`, or `tissue` in the annotation
-config / `[annotation] tissue` in `pipeline.config`); it is the only setting that
-changes between tissues, and it affects only this stage.
+Runs in `hkoca_harmonize` with [snapseed](https://github.com/hassansaei/snapseed).
+`--tissue` is required:
 
-- `kidney`: Snapseed with the packaged `snapseed_markers_v5.yaml`, plus
-  [DevKidCC](https://github.com/KidneyRegeneration/DevKidCC) per-cell classification.
-  DevKidCC runs in the `hkoca_integration` R env (override with `HKOCA_DEVKIDCC_ENV`)
-  and adds `DKCC`, `DKCC_LineageID`, and `DKCC_LineageID_max` to `obs`. Use
-  `--no-devkidcc` to skip it.
-- Any other tissue: Snapseed only, with a marker YAML passed via `--markers`.
+- `kidney`: Snapseed (packaged markers) plus
+  [DevKidCC](https://github.com/KidneyRegeneration/DevKidCC), which adds `DKCC` and
+  `DKCC_LineageID` to `obs` (skip with `--no-devkidcc`).
+- Other tissues: Snapseed with your own `--markers` YAML.
 
 ```bash
 conda activate hkoca_harmonize
@@ -190,12 +188,9 @@ hkoca annotation run --tissue lung --input cells.h5ad \
   --output-dir results/annotation --markers ./lung_markers.yaml
 ```
 
-Outputs under `--output-dir`: `annotated_obj/*_annotated.h5ad`, `clustered_obj/*_clustered.h5ad`,
-optional `plots/`. UMAP PNGs are written by default (flat under `plots/`, no
-per-sample subfolder) for Leiden and Level 1-3 per resolution; pass `--no-save-plots`
-to skip. Each annotated object stores labels for all three resolutions
-(`leiden_res_0.4` / `Level_*_res0.4`, etc.). For kidney, per-cell DevKidCC labels are
-also written to `annotated_obj/*_devkidcc.csv`, along with DevKidCC UMAP plots.
+Outputs under `--output-dir`: `annotated_obj/` (`*_annotated.h5ad`, kidney
+`*_devkidcc.csv`), `clustered_obj/`, and `plots/` (UMAPs; `--no-save-plots` to skip).
+Labels are stored per resolution (`leiden_res_0.4`, `Level_*_res0.4`, etc.).
 
 ### Integration (Seurat prep)
 
