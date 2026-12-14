@@ -440,7 +440,12 @@ HKOCA_FEATURE_COLS <- c("grey80", "black")
         l1 <- raw[[l1_name]]
         if (!is.list(l1)) next
         subs <- l1$subtypes
-        if (is.null(subs)) next
+        if (is.null(subs)) {
+            genes <- if (is.character(l1$marker_genes)) l1$marker_genes else character(0)
+            if (length(genes) > 0)
+                groups[[l1_name]] <- list(label = l1_name, genes = genes)
+            next
+        }
         for (l2_name in names(subs)) {
             l2 <- subs[[l2_name]]
             if (!is.list(l2)) next

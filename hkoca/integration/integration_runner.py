@@ -132,6 +132,7 @@ def build_prep_command(
     output_dir: str,
     annotated_h5ad: str | None = None,
     config: str | None = None,
+    markers_yaml: str | None = None,
     force_overwrite: bool = False,
     remove_intermediate: bool = False,
     extra_args: list[str] | None = None,
@@ -150,6 +151,8 @@ def build_prep_command(
     ]
     if annotated_h5ad:
         cmd.extend(["--annotated_h5ad", os.path.abspath(annotated_h5ad)])
+    if markers_yaml:
+        cmd.extend(["--markers_yaml", os.path.abspath(markers_yaml)])
     if force_overwrite:
         cmd.append("--force_overwrite")
     if remove_intermediate:
@@ -165,12 +168,12 @@ def build_run_command(
     output_dir: str,
     methods: str | None = None,
     config: str | None = None,
+    markers_yaml: str | None = None,
     force_overwrite: bool = False,
     remove_intermediate: bool = False,
     extra_args: list[str] | None = None,
 ) -> list[str]:
-    from hkoca.config import snapseed_markers_path
-
+    """FeaturePlot markers: ``markers_yaml``, else config/HKOCA_MARKERS_YAML/packaged kidney YAML."""
     cmd = [
         find_rscript(),
         str(r_script_path("run")),
@@ -178,13 +181,13 @@ def build_run_command(
         str(config or default_config_path()),
         "--celltype_colors_yaml",
         str(celltype_colors_path()),
-        "--markers_yaml",
-        str(snapseed_markers_path()),
         "--prepared_rds",
         os.path.abspath(prepared_rds),
         "--output_dir",
         os.path.abspath(output_dir),
     ]
+    if markers_yaml:
+        cmd.extend(["--markers_yaml", os.path.abspath(markers_yaml)])
     if methods:
         cmd.extend(["--methods", methods])
     if force_overwrite:
@@ -202,6 +205,7 @@ def run_methods(
     output_dir: str,
     methods: str | None = None,
     config: str | None = None,
+    markers_yaml: str | None = None,
     force_overwrite: bool = False,
     remove_intermediate: bool = False,
     dry_run: bool = False,
@@ -224,6 +228,7 @@ def run_methods(
             output_dir=output_dir,
             methods=",".join(methods_list),
             config=config,
+            markers_yaml=markers_yaml,
             force_overwrite=force_overwrite,
             remove_intermediate=remove_intermediate,
             extra_args=extra_args,
@@ -377,6 +382,7 @@ def run_prep(
     output_dir: str,
     annotated_h5ad: str | None = None,
     config: str | None = None,
+    markers_yaml: str | None = None,
     force_overwrite: bool = False,
     remove_intermediate: bool = False,
     dry_run: bool = False,
@@ -395,6 +401,7 @@ def run_prep(
             output_dir=output_dir,
             annotated_h5ad=annotated_h5ad,
             config=config,
+            markers_yaml=markers_yaml,
             force_overwrite=force_overwrite,
             remove_intermediate=remove_intermediate,
             extra_args=extra_args,

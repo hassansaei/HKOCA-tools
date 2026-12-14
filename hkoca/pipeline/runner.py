@@ -303,6 +303,14 @@ def run_integration_stage(
     force: bool = False,
 ) -> int:
     from hkoca.integration.integration_runner import run_methods, run_prep
+    from hkoca.pipeline.config import annotation_settings
+
+    try:
+        _, markers_yaml, _ = annotation_settings(cfg)
+        markers_yaml = str(markers_yaml)
+    except ValueError as exc:
+        logger.warning("FeaturePlots use the default marker YAML (%s).", exc)
+        markers_yaml = None
 
     if resume and not force:
         ok, reason = integration_stage_complete(cfg, df, methods=cfg.integration_methods)
@@ -352,6 +360,7 @@ def run_integration_stage(
                 output_dir=int_dir,
                 annotated_h5ad=annotated_h5ad,
                 config=cfg.integration_config or None,
+                markers_yaml=markers_yaml,
                 force_overwrite=force or needs_labels,
                 dry_run=False,
                 extra_args=extra,
@@ -379,6 +388,7 @@ def run_integration_stage(
             output_dir=int_dir,
             methods=cfg.integration_methods,
             config=cfg.integration_config or None,
+            markers_yaml=markers_yaml,
             force_overwrite=force,
             dry_run=False,
             extra_args=extra,

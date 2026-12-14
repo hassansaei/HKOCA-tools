@@ -85,6 +85,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Annotated h5ad from hkoca annotation (optional; used in later stages)",
     )
     p_prep.add_argument(
+        "--markers",
+        default=None,
+        help="Marker YAML for FeaturePlots; use the annotation YAML (default: packaged kidney markers)",
+    )
+    p_prep.add_argument(
         "--output-dir",
         "-o",
         required=True,
@@ -133,6 +138,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--harmony", action="store_true", help="Run Harmony integration")
     p_run.add_argument("--rpca",    action="store_true", help="Run RPCA integration")
     p_run.add_argument("--cca",     action="store_true", help="Run CCA integration")
+    p_run.add_argument(
+        "--markers",
+        default=None,
+        help="Marker YAML for FeaturePlots; use the annotation YAML (default: packaged kidney markers)",
+    )
     p_run.add_argument(
         "--config",
         default=None,
@@ -196,6 +206,7 @@ def main(argv: list[str] | None = None) -> int:
             output_dir=args.output_dir,
             annotated_h5ad=args.annotated_h5ad,
             config=args.config,
+            markers_yaml=args.markers,
             force_overwrite=bool(args.force_overwrite),
             remove_intermediate=bool(getattr(args, "remove_intermediate", False)),
             dry_run=bool(args.dry_run),
@@ -210,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
             output_dir=args.output_dir,
             methods=methods_str,
             config=args.config,
+            markers_yaml=args.markers,
             force_overwrite=bool(args.force_overwrite),
             remove_intermediate=bool(getattr(args, "remove_intermediate", False)),
             dry_run=bool(args.dry_run),
