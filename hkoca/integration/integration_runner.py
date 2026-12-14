@@ -119,6 +119,18 @@ def all_method_rds_exist(output_dir: str, methods: list[str]) -> bool:
     return True
 
 
+def single_batch_skipped(output_dir: str) -> bool:
+    """True when the R run skipped all methods because the study has one sample."""
+    path = Path(output_dir) / "tables" / "integration_methods_summary.csv"
+    if not path.is_file():
+        return False
+    import csv
+
+    with open(path, newline="", encoding="utf-8") as handle:
+        statuses = {row.get("status") for row in csv.DictReader(handle)}
+    return statuses == {"skipped_single_batch"}
+
+
 def default_config_path() -> Path:
     cwd = Path.cwd() / "integration.config.dcf"
     if cwd.is_file():
@@ -250,6 +262,10 @@ def run_methods(
     logger.info("Integration methods completed successfully. Outputs under: %s", output_dir)
 
     if dry_run:
+        return 0
+
+    if single_batch_skipped(output_dir):
+        logger.info("Single-sample study; integration and scIB benchmark skipped (use prep outputs).")
         return 0
 
     if not all_method_rds_exist(output_dir, methods_list):

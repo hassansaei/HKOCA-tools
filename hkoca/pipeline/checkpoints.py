@@ -176,6 +176,10 @@ def integration_prep_needs_label_refresh(
 
 
 def integration_run_complete(integration_dir: str, methods: str) -> tuple[bool, list[str]]:
+    from hkoca.integration.integration_runner import single_batch_skipped
+
+    if single_batch_skipped(integration_dir):
+        return True, []
     missing: list[str] = []
     for method in _parse_methods(methods):
         path = integration_method_rds(integration_dir, method)

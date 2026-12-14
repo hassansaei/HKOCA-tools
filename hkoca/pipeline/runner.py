@@ -260,7 +260,7 @@ def run_annotation_stage(
 def _ensure_benchmark(cfg: PipelineConfig, df, *, force: bool = False, dry_run: bool = False) -> int:
     """Run scIB benchmark for any study whose benchmark outputs are missing or incomplete."""
     from hkoca.integration.benchmark import benchmark_complete
-    from hkoca.integration.integration_runner import run_scib_stage
+    from hkoca.integration.integration_runner import run_scib_stage, single_batch_skipped
     from hkoca.pipeline.paths import integration_output_dir
 
     studies = sorted({str(row["study"]).strip() for _, row in df.iterrows() if str(row.get("study", "")).strip()})
@@ -269,6 +269,10 @@ def _ensure_benchmark(cfg: PipelineConfig, df, *, force: bool = False, dry_run: 
     for study in studies:
         int_dir = integration_output_dir(cfg, study, n_studies=n_studies)
         prepared_rds = integration_prepared_rds(int_dir)
+
+        if single_batch_skipped(str(int_dir)):
+            logger.info("Single-sample study %s; skipping scIB benchmark.", study)
+            continue
 
         if not force and benchmark_complete(int_dir):
             logger.info("Benchmark already complete for %s; skipping.", study)
