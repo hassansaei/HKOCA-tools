@@ -611,9 +611,24 @@ HKOCA_FEATURE_COLS <- c("grey80", "black")
         matched_idx  <- match(wanted_norm, feats_norm)
         transgene_feats <- unique(transgene_search_feats[matched_idx[!is.na(matched_idx)]])
 
+        # Harmonize adds transgenes to the gene space, so present-but-all-zero
+        # features are common; plot only those with counts.
+        if (length(transgene_feats) && "RNA" %in% Assays(obj)) {
+            count_layers <- SeuratObject::Layers(obj[["RNA"]], search = "counts")
+            if (length(count_layers)) {
+                expressed <- vapply(transgene_feats, function(f) any(vapply(count_layers, function(l)
+                    sum(SeuratObject::LayerData(obj, assay = "RNA", layer = l)[f, ]) > 0, logical(1))),
+                    logical(1))
+                if (any(!expressed))
+                    .log_info("[%s] Transgenes with zero counts (not plotted): %s",
+                              method_label, paste(transgene_feats[!expressed], collapse = ", "))
+                transgene_feats <- transgene_feats[expressed]
+            }
+        }
+
         # Diagnostic: if no match found, log actual feature names that contain
         # any substring from the transgene list to reveal renaming by R/anndata2ri.
-        if (!length(transgene_feats) && length(transgene_names)) {
+        if (!length(transgene_feats) && length(transgene_names) && !any(!is.na(matched_idx))) {
             for (tg in transgene_names) {
                 hits <- transgene_search_feats[grepl(
                     gsub("[^A-Za-z0-9]", ".", tg), transgene_search_feats,
