@@ -1106,6 +1106,27 @@ get_thresh <- function(method_str, values, bound = "lower", metric = "generic") 
     ifelse(bound == "upper", Inf, -Inf)
 }
 
+.QC_METHOD_COLS <- c("Lower_Feature_Method", "Upper_Feature_Method",
+                     "Lower_Count_Method", "Upper_Count_Method", "Upper_Mito_Method")
+
+# Cutoffs for one group of cells; hard floors (as Seurat min.features) never raise upper bounds.
+.qc_thresholds <- function(meta, row_cfg) {
+    th <- vapply(list(
+        feat_lower  = get_thresh(row_cfg$Lower_Feature_Method, meta$nFeature_RNA, "lower", metric = "feature"),
+        feat_upper  = get_thresh(row_cfg$Upper_Feature_Method, meta$nFeature_RNA, "upper", metric = "feature"),
+        count_lower = get_thresh(row_cfg$Lower_Count_Method,   meta$nCount_RNA,   "lower", metric = "count"),
+        count_upper = get_thresh(row_cfg$Upper_Count_Method,   meta$nCount_RNA,   "upper", metric = "count"),
+        mito_upper  = get_thresh(row_cfg$Upper_Mito_Method,    meta$percent.mito, "upper", metric = "mito")
+    ), function(x) as.numeric(x)[1], numeric(1))
+    min_features <- as.numeric(cfg$qc_min_features %||% 200)
+    min_counts   <- as.numeric(cfg$qc_min_counts   %||% 0)
+    if (is.finite(min_features) && min_features > 0)
+        th[["feat_lower"]] <- max(th[["feat_lower"]], min_features)
+    if (is.finite(min_counts) && min_counts > 0)
+        th[["count_lower"]] <- max(th[["count_lower"]], min_counts)
+    th
+}
+
 # ==============================================================================
 # SECTION 4 - QC Plot Builders
 # ==============================================================================
@@ -1380,6 +1401,15 @@ s_max    <- function(x) round(max(as.numeric(x),    na.rm = TRUE), 2)
                          length(noisy_list), paste(noisy_list, collapse = ", ")))
     }
 
+    # Optional Sample column: one row per sample_id within a dataset.
+    per_sample_cfg <- list()
+    if ("Sample" %in% colnames(qc_decisions)) {
+        ds_key <- gsub("\\.rds$", "", basename(qc_decisions$Dataset_Name), ignore.case = TRUE)
+        has_sample <- nzchar(trimws(qc_decisions$Sample))
+        per_sample_cfg <- split(qc_decisions[has_sample, , drop = FALSE], ds_key[has_sample])
+        qc_decisions <- qc_decisions[!duplicated(ds_key), , drop = FALSE]
+    }
+
     qc_basenames <- gsub("\\.rds$", "", basename(qc_decisions$Dataset_Name), ignore.case = TRUE)
     configured_datasets <- intersect(qc_basenames, sample_names)
     if (length(configured_datasets) < length(qc_basenames)) {
@@ -1403,6 +1433,7 @@ s_max    <- function(x) round(max(as.numeric(x),    na.rm = TRUE), 2)
     for (i in seq_len(nrow(qc_decisions))) {
 
         nm       <- gsub("\\.rds$", "", basename(qc_decisions$Dataset_Name[i]), ignore.case = TRUE)
+        sample_rows <- per_sample_cfg[[nm]]
         rds_path <- rds_file_map[[nm]]
         if (is.null(rds_path) && identical(normalizePath(qc_input_dir, mustWork = FALSE),
                                            normalizePath(DOUBLET_DIR, mustWork = FALSE))) {
@@ -1419,6 +1450,12 @@ s_max    <- function(x) round(max(as.numeric(x),    na.rm = TRUE), 2)
         }
         row_cfg  <- as.list(qc_decisions[i, , drop = FALSE])
         row_cfg  <- lapply(row_cfg, function(x) trimws(as.character(x)))
+        if (!is.null(sample_rows)) {
+            for (col in .QC_METHOD_COLS)
+                row_cfg[[col]] <- paste(unique(trimws(sample_rows[[col]])), collapse = ";")
+            row_cfg$Sample <- paste(sprintf("%s=%s", sample_rows$Sample,
+                do.call(paste, c(sample_rows[.QC_METHOD_COLS], sep = ","))), collapse = "|")
+        }
 
         if (is.null(rds_path) || !file.exists(rds_path)) {
             log_warn(sprintf("[MISSING] %s - not found in discovered RDS files", nm)); next
@@ -1560,24 +1597,40 @@ s_max    <- function(x) round(max(as.numeric(x),    na.rm = TRUE), 2)
 
             meta_raw <- obj[[]]
 
-            feat_lower  <- get_thresh(row_cfg$Lower_Feature_Method, meta_raw$nFeature_RNA, "lower", metric = "feature")
-            feat_upper  <- get_thresh(row_cfg$Upper_Feature_Method, meta_raw$nFeature_RNA, "upper", metric = "feature")
-            count_lower <- get_thresh(row_cfg$Lower_Count_Method,   meta_raw$nCount_RNA,   "lower", metric = "count")
-            count_upper <- get_thresh(row_cfg$Upper_Count_Method,   meta_raw$nCount_RNA,   "upper", metric = "count")
-            mito_upper  <- get_thresh(row_cfg$Upper_Mito_Method,    meta_raw$percent.mito, "upper", metric = "mito")
+            # Per-sample cutoffs when the decisions table has Sample rows.
+            groups <- if (!is.null(sample_rows) && "sample_id" %in% colnames(meta_raw))
+                          as.character(meta_raw$sample_id) else rep(".all", nrow(meta_raw))
+            groups[is.na(groups) | !nzchar(groups)] <- "unassigned"
+            th_mat <- do.call(rbind, lapply(split(seq_len(nrow(meta_raw)), groups), function(idx) {
+                g <- groups[idx[1]]
+                g_cfg <- if (g == ".all") row_cfg else {
+                    r <- sample_rows[trimws(sample_rows$Sample) == g, , drop = FALSE]
+                    if (nrow(r) > 0) as.list(r[1, ]) else {
+                        log_warn(sprintf("  No qc_filter row for sample '%s'; using mad3.", g))
+                        setNames(as.list(rep("mad3", length(.QC_METHOD_COLS))), .QC_METHOD_COLS)
+                    }
+                }
+                .qc_thresholds(meta_raw[idx, , drop = FALSE], g_cfg)
+            }))
+            th_cell <- th_mat[groups, , drop = FALSE]
+            .th_scalar <- function(k) { v <- unique(th_mat[, k]); if (length(v) == 1) v else NA_real_ }
+            feat_lower  <- .th_scalar("feat_lower")
+            feat_upper  <- .th_scalar("feat_upper")
+            count_lower <- .th_scalar("count_lower")
+            count_upper <- .th_scalar("count_upper")
+            mito_upper  <- .th_scalar("mito_upper")
 
-            # Hard floors (same idea as Seurat min.features); never raise upper bounds.
-            qc_min_features <- as.numeric(cfg$qc_min_features %||% 200)
-            qc_min_counts   <- as.numeric(cfg$qc_min_counts   %||% 0)
-            if (is.finite(qc_min_features) && qc_min_features > 0)
-                feat_lower <- max(feat_lower, qc_min_features)
-            if (is.finite(qc_min_counts) && qc_min_counts > 0)
-                count_lower <- max(count_lower, qc_min_counts)
-
-            log_info(sprintf(
-                "  Thresholds: nFeature [%.2f, %.2f] | nCount [%.2f, %.2f] | mito <= %.2f",
-                feat_lower, feat_upper, count_lower, count_upper, mito_upper
-            ))
+            for (g in rownames(th_mat)) {
+                log_info(sprintf(
+                    "  Thresholds%s: nFeature [%.2f, %.2f] | nCount [%.2f, %.2f] | mito <= %.2f",
+                    if (g == ".all") "" else sprintf(" [%s]", g),
+                    th_mat[g, "feat_lower"], th_mat[g, "feat_upper"],
+                    th_mat[g, "count_lower"], th_mat[g, "count_upper"], th_mat[g, "mito_upper"]
+                ))
+            }
+            if (nrow(th_mat) > 1 || rownames(th_mat)[1] != ".all")
+                write.csv(data.frame(sample = rownames(th_mat), th_mat, check.names = FALSE),
+                          file.path(QC_DIR, nm, "qc_thresholds_by_sample.csv"), row.names = FALSE)
 
             ribo_vals  <- meta_raw$percent.ribo
             ribo_lower <- if (median(ribo_vals, na.rm = TRUE) >= 10) quantile(ribo_vals, 0.05, na.rm = TRUE) else 0
@@ -1585,11 +1638,11 @@ s_max    <- function(x) round(max(as.numeric(x),    na.rm = TRUE), 2)
 
             cells_raw      <- ncol(obj); genes_raw <- nrow(obj)
             keep_cells <- colnames(obj)[
-                as.numeric(obj@meta.data[["nFeature_RNA"]]) >= feat_lower  &
-                as.numeric(obj@meta.data[["nFeature_RNA"]]) <= feat_upper  &
-                as.numeric(obj@meta.data[["nCount_RNA"]])   >= count_lower &
-                as.numeric(obj@meta.data[["nCount_RNA"]])   <= count_upper &
-                as.numeric(obj@meta.data[["percent.mito"]]) <= mito_upper
+                as.numeric(obj@meta.data[["nFeature_RNA"]]) >= th_cell[, "feat_lower"]  &
+                as.numeric(obj@meta.data[["nFeature_RNA"]]) <= th_cell[, "feat_upper"]  &
+                as.numeric(obj@meta.data[["nCount_RNA"]])   >= th_cell[, "count_lower"] &
+                as.numeric(obj@meta.data[["nCount_RNA"]])   <= th_cell[, "count_upper"] &
+                as.numeric(obj@meta.data[["percent.mito"]]) <= th_cell[, "mito_upper"]
             ]
 
             if (length(keep_cells) == 0) {

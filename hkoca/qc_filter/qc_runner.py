@@ -60,40 +60,36 @@ def parse_qc_filter(value: str) -> tuple[str, ...]:
 
 
 def write_qc_filters_csv(metadata_csv: str, dest: str) -> str | None:
-    """Build the per-study QC filter table from the sample_info ``qc_filter`` column.
+    """Build the per-sample QC filter table from the sample_info ``qc_filter`` column.
 
-    Studies without a value get mad3 for all cutoffs. Returns None (packaged
-    defaults apply) when the column is absent or empty for every sample.
+    One row per sample (``Dataset_Name`` = study object, ``Sample`` = sample_id);
+    the R QC step computes each sample's cutoffs on that sample's cells only.
+    Samples without a value get mad3. Returns None (packaged defaults apply)
+    when the column is absent or empty for every sample.
     """
     with open(metadata_csv, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         if QC_FILTER_COLUMN not in (reader.fieldnames or []):
             return None
-        per_study: dict[str, tuple[str, ...] | None] = {}
+        rows: list[tuple[str, str, tuple[str, ...] | None]] = []
         for row in reader:
             if str(row.get("skip") or "").strip().lower() in {"true", "1", "yes", "y"}:
                 continue
             study = str(row.get("study") or "").strip() or DEFAULT_STUDY
             raw = str(row.get(QC_FILTER_COLUMN) or "").strip()
-            methods = parse_qc_filter(raw) if raw else None
-            prev = per_study.get(study)
-            if methods and prev and methods != prev:
-                raise ValueError(
-                    f"Conflicting qc_filter values for study '{study}': "
-                    f"{','.join(prev)} vs {','.join(methods)} (QC runs per study)"
-                )
-            per_study[study] = methods or prev
+            rows.append((study, str(row.get("sample_id") or "").strip(),
+                         parse_qc_filter(raw) if raw else None))
 
-    if not any(per_study.values()):
+    if not any(methods for _, _, methods in rows):
         return None
     os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
     with open(dest, "w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
-        writer.writerow(["Dataset_Name", *QC_FILTER_FIELDS])
-        for study, methods in per_study.items():
+        writer.writerow(["Dataset_Name", "Sample", *QC_FILTER_FIELDS])
+        for study, sample, methods in rows:
             methods = methods or DEFAULT_QC_FILTER
-            writer.writerow([f"{study}_harmonized", *methods])
-            logger.info("QC filter %s: %s", study, ",".join(methods))
+            writer.writerow([f"{study}_harmonized", sample, *methods])
+            logger.info("QC filter %s/%s: %s", study, sample, ",".join(methods))
     return dest
 
 
