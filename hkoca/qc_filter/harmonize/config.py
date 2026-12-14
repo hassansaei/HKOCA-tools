@@ -7,6 +7,10 @@ import os
 
 CONFIG_FILENAME = "harmonize.config"
 
+# Study for sample rows with a missing or empty ``study``; samples sharing a
+# study are merged into one object and integrated by sample_id.
+DEFAULT_STUDY = "HKOCA"
+
 
 def config_path(cli_config: str | None = None) -> str:
     if cli_config and cli_config.strip():

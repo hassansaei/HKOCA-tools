@@ -83,9 +83,10 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
-            "sample_info CSV must include harmonize columns:\n"
-            "  data_path, sample_id, study, source, diff_protocol, sc_protocol,\n"
+            "sample_info CSV (one row per sample) must include harmonize columns:\n"
+            "  data_path, sample_id, source, diff_protocol, sc_protocol,\n"
             "  sequencing, genome_build, Age, type\n"
+            "  study is optional; empty or missing means the shared study 'HKOCA'.\n"
             "\n"
             "Optional pipeline columns:\n"
             "  sample_dir       CellRanger sample directory (default: dirname of data_path)\n"

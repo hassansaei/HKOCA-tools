@@ -108,7 +108,7 @@ import h5py
 from scipy.io import mmread
 from scipy.sparse import csr_matrix
 
-from hkoca.qc_filter.harmonize.config import get_summary_options
+from hkoca.qc_filter.harmonize.config import DEFAULT_STUDY, get_summary_options
 
 warnings.simplefilter("ignore", FutureWarning)
 warnings.simplefilter("ignore", UserWarning)
@@ -297,7 +297,7 @@ def geo_redownload(folder: str, prefix: str, sample_id: str, feature_file: str =
 # SAMPLE LOADER
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Columns that every metadata CSV must contain.
+# Columns written to obs for every sample; ``study`` may be omitted in the CSV.
 MANDATORY_META_COLS = [
     "data_path", "sample_id", "study", "source",
     "diff_protocol", "sc_protocol", "sequencing", "genome_build", "Age", "type",
@@ -486,6 +486,8 @@ def load_metadata_csv(csv_path: str) -> pd.DataFrame:
     df = pd.read_csv(csv_path, sep=sep, keep_default_na=False, encoding="utf-8")
     df.columns = df.columns.str.strip()
 
+    if "study" not in df.columns:
+        df["study"] = ""
     required = list(MANDATORY_META_COLS)
     missing  = [c for c in required if c not in df.columns]
     if missing:
@@ -523,11 +525,12 @@ def load_metadata_csv(csv_path: str) -> pd.DataFrame:
         logger.error(f"CSV has empty data_path in row(s) {rows}")
         raise ValueError(f"CSV has empty data_path in row(s) {rows}")
 
-    empty_study = df["study"].astype(str).str.strip() == ""
+    df = df.copy()
+    df["study"] = df["study"].astype(str).str.strip()
+    empty_study = df["study"] == ""
     if empty_study.any():
-        rows = (df.index[empty_study] + 2).tolist()
-        logger.error(f"CSV has empty study in row(s) {rows}")
-        raise ValueError(f"CSV has empty study in row(s) {rows}")
+        logger.info(f"{int(empty_study.sum())} row(s) without study assigned to '{DEFAULT_STUDY}'")
+        df.loc[empty_study, "study"] = DEFAULT_STUDY
 
     id_series = df["sample_id"].astype(str).str.strip()
     id_dups = id_series[id_series.duplicated(keep=False)]

@@ -18,6 +18,8 @@ import subprocess
 from importlib import resources
 from pathlib import Path
 
+from hkoca.qc_filter.harmonize.config import DEFAULT_STUDY
+
 from hkoca.conda_env import ENV_QC, resolve_env_prefix, subprocess_env_for_prefix
 
 logger = logging.getLogger("hkoca.qc_filter")
@@ -71,7 +73,7 @@ def write_qc_filters_csv(metadata_csv: str, dest: str) -> str | None:
         for row in reader:
             if str(row.get("skip") or "").strip().lower() in {"true", "1", "yes", "y"}:
                 continue
-            study = str(row.get("study") or "").strip()
+            study = str(row.get("study") or "").strip() or DEFAULT_STUDY
             raw = str(row.get(QC_FILTER_COLUMN) or "").strip()
             methods = parse_qc_filter(raw) if raw else None
             prev = per_study.get(study)

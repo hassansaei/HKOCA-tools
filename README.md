@@ -131,6 +131,10 @@ hkoca pipeline \
 
 The **sample_info CSV** uses the same columns as harmonize metadata, plus optional
 pipeline columns: `sample_dir`, `run_cellbender`, `file_prefix`, `skip`, `qc_filter`.
+Use one row per sample. `study` is optional: samples with the same `study` are
+merged into one object and integrated by `sample_id`; a missing or empty `study`
+puts the sample in the default study `HKOCA`. Do not set `study` to the sample
+name, or each sample is processed alone and integration is skipped.
 `qc_filter` sets the QC cutoffs per study as five methods (lower features, upper
 features, lower counts, upper counts, upper mito), e.g.
 `"manual_300,mad5,manual_500,mad5,manual_5"` (quote it, or separate with `;`).
