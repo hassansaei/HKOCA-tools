@@ -60,22 +60,52 @@ LEVEL3_COLOR_MAP = level3_color_map()
 _COMBINED_COLOR_MAP = combined_color_map()
 
 
+_UNASSIGNED = {"", "unassigned", "na", "nan", "none"}
+
+
+def extra_colors() -> list[str]:
+    return [str(c) for c in (_load_palettes_yaml().get("extra") or [])]
+
+
 def _normalize_label(label: str) -> str:
     return str(label).strip()
 
 
+def _palette_color(label: str, palette: dict[str, str]) -> str | None:
+    key = _normalize_label(label)
+    for candidate in (key, key.replace(" ", "_"), key.replace("_", " ")):
+        if candidate in palette:
+            return palette[candidate]
+    return None
+
+
 def lookup_color(label: str, palette: dict[str, str]) -> str:
     """Resolve a label to a hex color; try space/underscore variants."""
-    key = _normalize_label(label)
-    if key in palette:
-        return palette[key]
-    underscored = key.replace(" ", "_")
-    if underscored in palette:
-        return palette[underscored]
-    spaced = key.replace("_", " ")
-    if spaced in palette:
-        return palette[spaced]
-    return fallback_color()
+    return _palette_color(label, palette) or fallback_color()
+
+
+def colors_for_labels(labels, palette: dict[str, str] | None) -> dict[str, str]:
+    """Map labels to colors: fixed palette first, then distinct ``extra`` colors.
+
+    Labels missing from the palette (e.g. non-kidney cell types) receive unused
+    ``extra`` colors in sorted order; unassigned labels stay fallback grey.
+    """
+    palette = palette or {}
+    out: dict[str, str] = {}
+    for lab in labels:
+        color = _palette_color(lab, palette)
+        if color:
+            out[lab] = color
+    used = {c.lower() for c in out.values()}
+    pool = [c for c in extra_colors() if c.lower() not in used] or extra_colors()
+    i = 0
+    for lab in sorted(l for l in labels if l not in out):
+        if _normalize_label(lab).lower() in _UNASSIGNED or not pool:
+            out[lab] = fallback_color()
+        else:
+            out[lab] = pool[i % len(pool)]
+            i += 1
+    return out
 
 
 def palette_for_obs_key(color_key: str) -> dict[str, str] | None:

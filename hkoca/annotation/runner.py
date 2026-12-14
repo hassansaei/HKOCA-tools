@@ -426,7 +426,7 @@ def _save_umap_png(adata, color_key: str, out_path: Path, *, title: str, dpi: in
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
 
-    from hkoca.annotation.colors import lookup_color, palette_for_obs_key
+    from hkoca.annotation.colors import colors_for_labels, palette_for_obs_key
 
     if "X_umap" not in adata.obsm:
         return
@@ -435,7 +435,7 @@ def _save_umap_png(adata, color_key: str, out_path: Path, *, title: str, dpi: in
     cats = [c for c in pd.Categorical(labels).categories if (labels == c).any()]
     palette = palette_for_obs_key(color_key)
     if palette is not None:
-        colors = {c: lookup_color(c, palette) for c in cats}
+        colors = colors_for_labels(cats, palette)
     else:
         cmap = plt.get_cmap("tab20", max(len(cats), 1))
         colors = {c: cmap(i) for i, c in enumerate(cats)}

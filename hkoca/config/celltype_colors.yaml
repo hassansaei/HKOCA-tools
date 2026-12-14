@@ -4,6 +4,40 @@
 
 fallback: "#BBBBBB"
 
+# Assigned in order to labels not listed below (e.g. non-kidney tissues);
+# fallback grey is kept for unassigned labels only.
+extra:
+  - "#E6194B"
+  - "#3CB44B"
+  - "#4363D8"
+  - "#F58231"
+  - "#911EB4"
+  - "#42D4F4"
+  - "#F032E6"
+  - "#BFEF45"
+  - "#469990"
+  - "#DCBEFF"
+  - "#9A6324"
+  - "#FFE119"
+  - "#800000"
+  - "#AAFFC3"
+  - "#808000"
+  - "#FFD8B1"
+  - "#000075"
+  - "#FABED4"
+  - "#1F77B4"
+  - "#FF7F0E"
+  - "#2CA02C"
+  - "#D62728"
+  - "#9467BD"
+  - "#8C564B"
+  - "#E377C2"
+  - "#17BECF"
+  - "#BCBD22"
+  - "#AEC7E8"
+  - "#FFBB78"
+  - "#98DF8A"
+
 level1:
   Nephron: "#0072B2"
   Ureteric_Epithelium: "#6A51A3"

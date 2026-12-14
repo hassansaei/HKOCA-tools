@@ -46,6 +46,7 @@ load_hkoca_celltype_palettes <- function(yaml_path = NULL) {
     raw <- .load_yaml_safe(path)
     list(
         fallback = raw$fallback %||% "#BBBBBB",
+        extra = as.character(unlist(raw$extra)),
         level1 = unlist(raw$level1, use.names = TRUE),
         level2 = unlist(raw$level2, use.names = TRUE),
         level3 = unlist(raw$level3, use.names = TRUE),
@@ -70,19 +71,37 @@ load_hkoca_celltype_palettes <- function(yaml_path = NULL) {
     fallback
 }
 
+.UNASSIGNED_LABELS <- c("", "unassigned", "na", "nan", "none")
+
 palette_for_level <- function(palettes, level = c("combined", "level1", "level2", "level3")) {
     level <- match.arg(level)
     palettes[[level]]
 }
 
+# Fixed palette first; labels missing from it (e.g. non-kidney cell types) get
+# unused `extra` colors in sorted order. Unassigned labels stay fallback grey.
 colors_for_labels <- function(labels, level = "combined", palettes = NULL, yaml_path = NULL) {
     if (is.null(palettes)) palettes <- load_hkoca_celltype_palettes(yaml_path)
     pal <- palette_for_level(palettes, level)
     fb <- palettes$fallback %||% "#BBBBBB"
-    stats::setNames(
-        vapply(labels, .lookup_celltype_color, character(1), palette = pal, fallback = fb),
+    labels <- as.character(labels)
+    cols <- stats::setNames(
+        vapply(labels, .lookup_celltype_color, character(1), palette = pal, fallback = NA_character_),
         labels
     )
+    extra <- palettes$extra %||% character(0)
+    pool <- extra[!tolower(extra) %in% tolower(cols[!is.na(cols)])]
+    if (!length(pool)) pool <- extra
+    i <- 0L
+    for (lab in sort(labels[is.na(cols)])) {
+        if (tolower(.normalize_label(lab)) %in% .UNASSIGNED_LABELS || !length(pool)) {
+            cols[[lab]] <- fb
+        } else {
+            cols[[lab]] <- pool[(i %% length(pool)) + 1L]
+            i <- i + 1L
+        }
+    }
+    cols
 }
 
 infer_palette_level <- function(metadata_col) {

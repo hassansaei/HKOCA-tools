@@ -9,7 +9,7 @@ import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 
-from hkoca.annotation.colors import lookup_color, palette_for_obs_key
+from hkoca.annotation.colors import colors_for_labels, palette_for_obs_key
 
 LEVEL2_ORDER = [
     "undifferentiated_pluripotent_cells",
@@ -39,11 +39,7 @@ SIM_CMAP = LinearSegmentedColormap.from_list(
 
 def _palette(labels: pd.Series, obs_key: str) -> dict[str, str]:
     base = palette_for_obs_key(obs_key) or palette_for_obs_key("Level_3") or {}
-    out = dict(base)
-    for lab in pd.Series(labels).astype(str).unique():
-        if lab not in out:
-            out[lab] = lookup_color(lab, base)
-    return out
+    return {**base, **colors_for_labels(list(pd.Series(labels).astype(str).unique()), base)}
 
 
 def _style_umap(ax, title: str) -> None:
